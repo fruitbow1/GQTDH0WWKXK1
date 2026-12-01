@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>V86 Linux</title>
+  <link rel="stylesheet" href="/GQTDH0WWKXK1/perf/app.css">
+  <link rel="manifest" href="/GQTDH0WWKXK1/perf/pwa/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/GQTDH0WWKXK1/perf/pwa/icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="referrer" content="no-referrer">
+</head>
+<body class="web-app">
+  <main id="offline-setup" class="screen-placeholder" aria-labelledby="offline-heading">
+    <div class="placeholder-icon" aria-hidden="true">&gt;_</div>
+    <strong id="offline-heading">Setting up V86 Linux</strong>
+    <span id="offline-status" role="status">Preparing the offline download…</span>
+    <progress id="offline-progress" aria-label="Offline download progress" max="100"></progress>
+    <button class="start-button" type="button" id="offline-retry" hidden>Retry download</button>
+    <noscript>Enable JavaScript to download and run the emulator.</noscript>
+  </main>
+  <div class="app-shell" hidden>
+    <main class="guest-surface" aria-label="Linux virtual machine">
+      <section class="console-panel" id="screen-panel" role="tabpanel" aria-labelledby="screen-tab">
+        <div class="screen-stage" id="screen-stage" aria-label="Linux display; tap to type in Keyboard mode">
+          <div id="screen_container" aria-label="Emulated PC display">
+            <div style="white-space: pre; font: 12px/1 monospace"></div>
+            <canvas style="display: none"></canvas>
+          </div>
+          <div class="screen-placeholder" id="screen-placeholder">
+            <div class="placeholder-icon" aria-hidden="true">&gt;_</div>
+            <strong>Linux, on your screen</strong>
+            <span>Boot the bundled i386 system to start.</span>
+            <span id="browser-storage-note" hidden></span>
+            <button class="start-button" id="start-button" type="button">Start</button>
+          </div>
+        </div>
+      </section>
+      <section class="console-panel" id="serial-panel" role="tabpanel" aria-labelledby="serial-tab" hidden>
+        <pre class="serial-output" id="terminal" aria-label="Serial console output; tap to type" tabindex="0"></pre>
+        <form class="serial-line-form" id="serial-line-form">
+          <label class="sr-only" for="serial-line-input">Type a line into the serial console</label>
+          <input id="serial-line-input" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="Type a line, then Return" disabled>
+          <button id="serial-line-send" type="submit" disabled>Send ↵</button>
+        </form>
+      </section>
+    </main>
+
+    <header class="top-overlay">
+      <div class="status-pill" id="status-pill" role="status" aria-live="polite">
+        <span class="status-dot"></span><span id="status-text">Idle</span>
+      </div>
+      <div class="top-actions">
+        <button class="hud-button power-button" id="power-button" type="button">
+          <span class="button-icon" aria-hidden="true">▶</span><span id="power-label">Start</span>
+        </button>
+        <button class="hud-button menu-button" id="menu-button" type="button" aria-controls="controls-panel" aria-expanded="false" aria-label="Open controls">☰</button>
+      </div>
+    </header>
+
+    <div class="status-overlay" aria-live="polite">
+      <div class="machine-message" id="machine-message">Bundled Linux image · offline</div>
+      <div class="boot-progress" id="boot-progress" hidden><span class="progress-bar" id="progress-bar"></span></div>
+    </div>
+
+    <nav class="touch-toolbar" aria-label="Touch controls">
+      <button class="tool-button active" id="keyboard-button" type="button" aria-pressed="true" disabled>⌨ <span>Keyboard</span></button>
+      <button class="tool-button" id="pointer-button" type="button" aria-pressed="false" disabled>◎ <span>Pointer</span></button>
+      <button class="tool-button" id="touch-button" type="button" aria-pressed="false" disabled hidden>◎ <span>Touch</span></button>
+      <button class="tool-button hide-keyboard" id="hide-keyboard-button" type="button" hidden>Hide keys</button>
+    </nav>
+
+    <div class="fullscreen-gesture-zone" id="fullscreen-gesture-zone" role="button" tabindex="0"
+      aria-label="Hold three fingers here to exit fullscreen; tap to open controls">
+      <span>Hold three fingers here to exit</span>
+    </div>
+    <button class="fit-display hud-button" id="fit-display-button" type="button"
+      aria-label="Restart the guest to fit this screen" hidden>Fit screen · restart</button>
+
+    <dialog class="host-video-dialog" id="host-video-dialog" aria-labelledby="host-video-title">
+      <h2 id="host-video-title">Host video player</h2>
+      <video controls playsinline preload="none" hidden></video>
+      <p role="status"></p>
+      <div>
+        <button class="start-button" type="button" data-play-video>Play on this device</button>
+        <button class="panel-button" type="button" data-back-to-android>Back to Android</button>
+      </div>
+    </dialog>
+    <aside class="controls-panel" id="controls-panel" aria-label="Machine controls" hidden>
+      <div class="panel-heading">
+        <div><strong>V86 Linux</strong><span><span id="guest-profile">i386 · 64 MB RAM</span> · <span id="speed">— MIPS</span></span></div>
+        <button class="panel-close" id="close-controls-button" type="button" aria-label="Close controls">✕</button>
+      </div>
+      <div class="mode-tabs" role="tablist" aria-label="Console view">
+        <button class="mode-tab active" id="screen-tab" role="tab" aria-selected="true" aria-controls="screen-panel" type="button">Display</button>
+        <button class="mode-tab" id="serial-tab" role="tab" aria-selected="false" aria-controls="serial-panel" type="button">Serial</button>
+      </div>
+      <div class="panel-row">
+        <button class="panel-button" id="restart-button" type="button" disabled>Restart</button>
+        <button class="panel-button" id="right-click-button" type="button" disabled>Right click</button>
+        <button class="panel-button" id="fullscreen-button" type="button" disabled>Fullscreen</button>
+      </div>
+      <section class="image-section" id="image-section" aria-label="Boot image" hidden>
+        <label for="boot-image-select">Boot image</label>
+        <select id="boot-image-select" disabled>
+          <option value="">Bundled Linux demo</option>
+        </select>
+        <p id="browser-install-info"></p>
+        <p>Ready to use offline on this device.</p>
+        <p id="image-note" aria-live="polite">Checking imported images…</p>
+        <div class="image-actions">
+          <button class="panel-button" id="import-image-button" type="button" disabled>Import an image</button>
+          <button class="panel-button" id="delete-image-button" type="button" disabled>Remove image</button>
+        </div>
+        <p hidden>Files picker empty? Copy an ISO, IMG, or RAW file to On My iPhone → V86 Linux, then choose it below.</p>
+        <button class="panel-button local-image-browse" hidden id="find-local-image-button" type="button" disabled>Choose from app folder</button>
+        <div class="local-image-picker" id="local-image-picker" hidden>
+          <label for="local-image-select">Image in app folder</label>
+          <select id="local-image-select"></select>
+          <button class="panel-button" id="import-local-image-button" type="button" disabled>Import selected image</button>
+        </div>
+        <p id="local-image-note" aria-live="polite"></p>
+      </section>
+      <section class="scratch-section" id="scratch-section" aria-label="Experimental scratch disk" hidden>
+        <strong id="scratch-heading">Experimental scratch disk</strong>
+        <p id="scratch-note" aria-live="polite">Checking storage…</p>
+        <button class="panel-button" id="scratch-create-button" type="button" disabled>Create a disk for this ISO</button>
+        <button class="panel-button" id="scratch-adopt-button" type="button" hidden disabled>Assign existing disk to this ISO</button>
+        <label class="scratch-toggle" for="scratch-attach">
+          <input id="scratch-attach" type="checkbox" disabled>
+          Attach disk on next boot
+        </label>
+        <p id="scratch-help">Each imported ISO has its own blank disk. Partition and format it in the guest installer before using it. Writes are saved in this browser.</p>
+      </section>
+      <section class="engine-section" aria-label="Emulation engine">
+        <label for="engine-select">Display engine</label>
+        <select id="engine-select">
+          <option value="standard">Standard v86</option>
+          <option value="virtio">Experimental VirtIO GPU 2D</option>
+          <option value="virgl">Experimental OpenGL · VirGL / WebGPU</option>
+          <option value="nv40">Experimental GeForce 6800 · WebGPU</option>
+        </select>
+        <p id="engine-note">VirtIO GPU needs a guest driver. It uses WebGL2 for host display updates; Linux drawing and 3D stay in software.</p>
+        <p id="display-path">Display path: Not running</p>
+      </section>
+      <section class="cpu-section" id="standard-worker-section" aria-label="Standard CPU diagnostic" hidden>
+        <label class="scratch-toggle" for="standard-worker">
+          <input id="standard-worker" type="checkbox">
+          Standard v86 Worker (Debug test)
+        </label>
+        <p>Runs the Standard CPU and display on a separate thread. Restart to apply.</p>
+      </section>
+      <section class="cpu-section" id="audio-output-section" aria-label="Audio output">
+        <label class="scratch-toggle" for="audio-output">
+          <input id="audio-output" type="checkbox" aria-describedby="audio-output-note" checked>
+          Audio output
+        </label>
+        <p id="audio-output-note" aria-live="polite">Play guest sound through this device. Restart to apply.</p>
+      </section>
+      <section class="memory-section" id="android4-boot-section" aria-label="Guest boot profile" hidden>
+        <label for="android4-boot-select">Guest boot profile</label>
+        <select id="android4-boot-select" aria-describedby="android4-boot-note">
+          <option value="standard">ISO defaults</option>
+          <option value="performance">Quick boot · 640×480</option>
+          <option value="portrait">Quick boot · Portrait 384×780</option>
+          <option value="fullscreen">Quick boot · Fit phone fullscreen</option>
+        </select>
+        <p id="android4-boot-note">Quick boot starts the selected guest directly. Choose ISO defaults for the boot picker.</p>
+      </section>
+      <section class="memory-section" id="android4-detail-section" aria-label="Guest fullscreen display detail" hidden>
+        <label for="android4-detail-select">Fullscreen display detail</label>
+        <select id="android4-detail-select" aria-describedby="android4-detail-note">
+          <option value="balanced" selected>Balanced · smoother (recommended)</option>
+          <option value="sharp">Sharper · more detail</option>
+          <option value="fastest">Fastest · smaller text</option>
+        </select>
+        <p id="android4-detail-note">Balanced draws fewer pixels for smoother motion. Sharper improves detail; Fastest makes text smaller. Applied on the next boot.</p>
+      </section>
+      <section class="memory-section" id="android4-touch-section" aria-label="Guest input" hidden>
+        <label class="scratch-toggle"><input id="android4-touch" type="checkbox" checked> Direct touch</label>
+        <p id="android4-touch-note">Tap and swipe directly on the guest display. Standard mode uses one finger; supported GPU mode can use multiple fingers when its touch service is ready.</p>
+      </section>
+      <section class="memory-section" id="android4-gl-section" aria-label="Guest app graphics" hidden>
+        <label class="scratch-toggle"><input id="android4-software-gl" type="checkbox"> Software OpenGL for apps</label>
+        <p id="android4-gl-note">Helps apps that need OpenGL, such as older browsers. Uses the CPU and may be slower. The guest display keeps its standard renderer. Restart to apply.</p>
+      </section>
+      <section class="memory-section" id="android4-emugl-section" aria-label="Guest GPU diagnostic" hidden>
+        <label class="scratch-toggle"><input id="android4-emugl" type="checkbox"> Guest GPU rendering</label>
+        <p id="android4-emugl-note">Routes supported guest graphics through WebGL2. Requires the verified fastboot ISO, 512 MB RAM, and its saved data disk. ARM translation uses the existing runtime on that disk. Supported GPU guests can use multiple fingers when the touch service is ready. Sound playback is available; restart to apply.</p>
+        <div id="android4-emugl-resolution-section" hidden>
+          <label for="android4-emugl-resolution">Guest graphics size</label>
+          <select id="android4-emugl-resolution">
+            <option value="phone" selected>Fit device · about 640p (recommended)</option>
+            <option value="smooth">Fixed size · 360 × 640</option>
+            <option value="sharp">Sharper · 720 × 1280 (slower)</option>
+          </select>
+          <p>Fit device matches the screen shape while keeping guest pixels near 360 × 640. A gap below the guest display protects the iPhone Home gesture. Applies on the next boot; the guest can still rotate games.</p>
+        </div>
+      </section>
+      <section class="memory-section" id="android4-legacy-jni-section" aria-label="Legacy app compatibility" hidden>
+        <label class="scratch-toggle"><input id="android4-legacy-jni" type="checkbox"> Legacy native app compatibility (experimental)</label>
+        <p id="android4-legacy-jni-note">Helps some older apps open. Requires the verified fastboot image. Restart to apply.</p>
+      </section>
+      <section class="memory-section" id="web-update-section" aria-label="Web app update">
+        <button class="panel-button" id="web-update-check" type="button">Check for update</button>
+        <button class="panel-button" id="web-update-apply" type="button" hidden>Restart to update</button>
+        <p id="web-update-status" role="status" hidden></p>
+      </section>
+      <section class="memory-section browser-share" id="browser-share-section" aria-label="Shared files" hidden>
+        <strong>Shared files</strong>
+        <button class="panel-button" type="button" id="browser-share-add">Add files from Files</button>
+        <input id="browser-share-picker" type="file" multiple hidden>
+        <p id="browser-share-status" role="status">Add APKs, your Houdini archive, or other files before starting a guest.</p>
+        <ul id="browser-share-files" hidden></ul>
+        <div id="host-video-setup" hidden>
+          <label class="scratch-toggle"><input type="checkbox" id="host-video-enabled"> Host video playback</label>
+          <p id="host-video-setup-note">Turn on to add the player installer to Android’s Download → V86 Share folder on restart.</p>
+        </div>
+      </section>
+      <section class="memory-section" id="android4-share-section" aria-label="Android Share" hidden>
+        <strong>Android Share</strong>
+        <p>Use Shared files above to choose files from this device. After you start or restart the guest, open Download → V86 Share in its file manager.</p>
+        <label class="scratch-toggle"><input id="android4-houdini" type="checkbox"> ARMv7 translation · Houdini (experimental)</label>
+        <p>Enable this for ARM-only apps. Native x86 apps boot faster with it off; restart the guest after changing it. With a saved data disk attached, add your compatible Android-x86 32-bit KitKat <code>houdini.tgz</code> with Shared files. The first enabled boot sets up the runtime on that disk.</p>
+        <p id="android4-houdini-status" aria-live="polite" hidden></p>
+      </section>
+      <section class="memory-section" id="files-drive-section" aria-label="Shared Files drive" hidden>
+        <label class="scratch-toggle"><input id="files-drive-attach" type="checkbox"> Attach read-only Files drive</label>
+        <p id="files-drive-note">Put files in On My iPhone → V86 Linux → Android Share. With a saved disk attached, they appear on a separate FAT16 drive after the next boot. Leave this off during operating system installation.</p>
+      </section>
+      <section class="memory-section" id="memory-section" aria-label="Guest memory" hidden>
+        <label for="memory-select">Guest RAM</label>
+        <select id="memory-select">
+          <option value="512">512 MB</option>
+          <option value="768">768 MB</option>
+          <option value="1024" selected>1 GB</option>
+          <option value="1536">1.5 GB</option>
+          <option value="2048">2 GB</option>
+        </select>
+        <p id="memory-note">1 GB is tested with Alpine. Large guests may still exceed iOS memory; smaller settings are experimental.</p>
+      </section>
+      <section class="memory-section" id="legacy-memory-section" aria-label="32-bit guest memory" hidden>
+        <label for="legacy-memory-select">Guest RAM</label>
+        <select id="legacy-memory-select">
+          <option value="256" selected>256 MB</option>
+          <option value="512">512 MB</option>
+          <option value="768">768 MB</option>
+          <option value="1024">1 GB</option>
+        </select>
+        <p id="legacy-memory-note">Imported 32-bit images default to 256 MB. Larger guests may need more RAM and can exceed iOS memory limits.</p>
+      </section>
+      <section class="cpu-section" id="cpu-section" aria-label="CPU diagnostic" hidden>
+        <label for="cpu-mode">CPU diagnostic</label>
+        <select id="cpu-mode">
+          <option value="jit">Normal CPU</option>
+          <option value="bounded64">Incremental JIT eviction · 64 at a time</option>
+          <option value="bulk-clear">Full JIT cache clear (control)</option>
+          <option value="coldjit">Selective JIT (experimental)</option>
+          <option value="budgetjit">96 MB JIT budget (experimental)</option>
+          <option value="budget128">128 MB JIT budget (experimental)</option>
+          <option value="recycle">Reusable JIT · 128 MB live / 160 MB total (test)</option>
+          <option value="recycle96">Reusable JIT · 96 MB live / 160 MB total (test)</option>
+          <option value="pausejit">Single-core PAUSE JIT · 96 MB live / 160 MB total (test)</option>
+          <option value="pauserdtsc">PAUSE + 32-bit RDTSC JIT · 96 MB live / 160 MB total (test)</option>
+          <option value="pauserdtscdelayed">PAUSE + RDTSC · delayed 32-bit JIT (test)</option>
+          <option value="worker">CPU worker · display and input on separate thread (test)</option>
+          <option value="conservative">Conservative JIT (experimental)</option>
+          <option value="capped">Capped JIT (experimental)</option>
+          <option value="interpreter">Interpreter (slower)</option>
+        </select>
+        <p id="cpu-note">Debug test: JIT budgets limit generated code. Reusable JIT can evict cold code, with a 160 MB total guard. Reboot to apply.</p>
+      </section>
+      <section class="cpu-section" id="android-clock-section" aria-label="Guest timing diagnostic" hidden>
+        <label for="android-clock">Guest clock</label>
+        <select id="android-clock">
+          <option value="1">Normal</option>
+          <option value="0.5">Half speed (Debug test)</option>
+        </select>
+        <p>Gives guest services more time to start. The guest clock and timers run slower. Reboot to apply.</p>
+      </section>
+      <section class="scanout-section" id="gpu-level-section" aria-label="Guest graphics diagnostic" hidden>
+        <label for="gpu-level">Guest graphics diagnostic</label>
+        <select id="gpu-level">
+          <option value="virgl">VirGL 3D / WebGPU (current)</option>
+          <option value="2d">VirtIO 2D on the same v64 CPU (test)</option>
+        </select>
+        <p id="gpu-level-note">Reboot to change the guest graphics device. The 2D test keeps the same CPU, RAM, and disk; the guest will draw in software.</p>
+      </section>
+      <section class="scanout-section" id="scanout-section" aria-label="Display diagnostic" hidden>
+        <label for="scanout-mode">Display diagnostic</label>
+        <select id="scanout-mode">
+          <option value="direct">Direct WebGPU upload (default)</option>
+          <option value="canvas2d">Canvas2D scanout staging (test)</option>
+          <option value="readback">VirGL readback + Canvas2D (test, slower)</option>
+        </select>
+        <p id="scanout-note">Changes the screen upload live. VirGL 3D stays on WebGPU.</p>
+      </section>
+      <section class="network-section" aria-label="Guest network">
+        <label for="network-mode">Guest network</label>
+        <select id="network-mode">
+          <option value="off">Off</option>
+          <option value="public" selected>Public TLS relay</option>
+          <option value="custom">Custom TLS relay</option>
+        </select>
+        <div id="network-details" hidden>
+          <label for="network-adapter">Guest network card</label>
+          <select id="network-adapter">
+            <option value="ne2k">NE2000 (compatible default)</option>
+            <option value="virtio">VirtIO (guest driver needed)</option>
+          </select>
+          <div id="network-custom" hidden>
+            <label for="network-relay">Relay URL</label>
+            <input id="network-relay" type="url" inputmode="url" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="wss://your-relay.example/">
+          </div>
+        </div>
+        <p id="network-note" aria-live="polite">Guest traffic uses the public TLS relay.</p>
+        <p id="network-status" aria-live="polite"></p>
+      </section>
+      <section class="snapshot-section" id="snapshot-section" aria-label="Saved session" hidden>
+        <strong>Saved session</strong>
+        <p id="snapshot-note" aria-live="polite">Checking storage…</p>
+        <div class="snapshot-actions">
+          <button class="panel-button" id="save-state-button" type="button" disabled>Save</button>
+          <button class="panel-button" id="restore-state-button" type="button" disabled>Restore</button>
+          <button class="panel-button" id="delete-state-button" type="button" disabled>Delete</button>
+        </div>
+      </section>
+      <div class="input-row">
+        <label class="sr-only" for="command-input">Send a complete line to Linux</label>
+        <input id="command-input" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Send a complete line" disabled>
+        <button class="panel-button send-button" id="send-button" type="button" disabled>Send ↵</button>
+      </div>
+      <div class="key-row" aria-label="Special keys">
+        <button class="key-button" data-key="esc" type="button" disabled>Esc</button>
+        <button class="key-button" data-key="tab" type="button" disabled>Tab</button>
+        <button class="key-button" data-key="ctrlc" type="button" disabled>Ctrl C</button>
+        <button class="key-button" data-key="up" type="button" disabled>↑</button>
+        <button class="key-button" data-key="down" type="button" disabled>↓</button>
+        <button class="key-button" data-key="enter" type="button" disabled>Enter</button>
+      </div>
+      <div class="panel-row" aria-label="Guest virtual terminals">
+        <button class="panel-button key-button" data-key="altf1" type="button" disabled>Alt F1 · Console</button>
+        <button class="panel-button key-button" data-key="altf7" type="button" disabled>Alt F7 · Desktop</button>
+      </div>
+      <p class="panel-hint">The guest always fits the display. Import a Linux ISO or raw disk image from Files, then boot it. Use the Serial tab and its visible input line for a serial login. Tap the display in Keyboard mode to type into the graphical console. Pointer mode acts as a trackpad: drag to move, tap to click, two fingers to scroll or right-click, and long-press to drag. The verified fastboot guest uses Alt F7 to switch from its console to the desktop.</p>
+    </aside>
+
+    <textarea id="console-input" class="console-input" aria-label="Type directly into Linux" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="enter" rows="1"></textarea>
+  </div>
+  <script src="/GQTDH0WWKXK1/perf/pwa/offline.js"></script>
+</body>
+</html>
