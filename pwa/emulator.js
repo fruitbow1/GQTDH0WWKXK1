@@ -1,5 +1,46 @@
 "use strict";
 
+(function(root) {
+  function guestBootTuning({ lowRam = false, lean = false, virtioNet = false } = {}) {
+    const properties = [
+      ...(lowRam ? ["ro.config.low_ram=true"] : []),
+      ...(lean ? ["ro.radio.noril=true"] : []),
+    ];
+    return [
+      properties.length ? `printf '\\n%s\\n' ${properties.join(" ")} >>/android/default.prop\n` : "",
+      virtioNet ? "modprobe virtio_net || echo 'v86-perf: VirtIO net module unavailable'\n" : "",
+      lean ? `v86_rc=/android/init.rc
+awk '/^service (ril-daemon|bluetoothd) / { print; print "    disabled"; next } { print }' "$v86_rc" >/android/.v86-lean.rc &&
+    cat /android/.v86-lean.rc >"$v86_rc"
+rm -f /android/.v86-lean.rc
+` : "",
+    ].join("");
+  }
+
+  const helperSector = 120603;
+  const sectorSize = 2048;
+  async function guestTuningPatch(readBytes, script) {
+    const offset = helperSector * sectorSize;
+    const original = await readBytes(offset, sectorSize);
+    const helper = new TextEncoder().encode(script);
+    if (original?.length !== sectorSize || original.some(byte => byte !== 0) ||
+        helper.length > sectorSize || !script.endsWith("\n")) {
+      throw new Error("Could not prepare the reserved KitKat performance helper sector.");
+    }
+    const bytes = new Uint8Array(sectorSize).fill(0x20);
+    bytes.set(helper);
+    return { offset, bytes };
+  }
+
+  root.android4GuestTuningPatch = guestTuningPatch;
+  root.android4RunGuestTuning = `dd if=/dev/sr0 bs=${sectorSize} skip=${helperSector} count=1 2>/dev/null|sh\n`;
+  root.android4GuestBootTuning = guestBootTuning;
+  if (typeof module !== "undefined" && module.exports) module.exports = { guestBootTuning };
+})(typeof window !== "undefined" ? window : globalThis);
+
+;
+"use strict";
+
 const ANDROID4_TOUCH_INITRD_BYTES = 1365019;
 const ANDROID4_TOUCH_INITRD_END = 48 * 2048 + ANDROID4_TOUCH_INITRD_BYTES;
 const ANDROID4_TOUCH_PADDING_BYTES = 715 * 2048 - ANDROID4_TOUCH_INITRD_END;
@@ -130,7 +171,7 @@ fi
 // The original init sources /scripts/* before mounting /data and calls
 // post_detect after the mount, before switch_root. KitKat exposes /data/media/0
 // as /sdcard through its media_rw FUSE service.
-function android4TouchInitScript({ keyboard, touch, share, swap, houdini, softwareOpenGL, fixAbi }) {
+function android4TouchInitScript({ keyboard, touch, share, swap, houdini, softwareOpenGL, fixAbi, dalvikFast, guestTuning }) {
   // This ISO reports its primary ABI as "none". PackageManager then rejects
   // even native x86 APKs. Set x86 before optional Houdini setup so an absent
   // donor archive cannot also prevent x86 installs. Suppress the stock ARM
@@ -143,9 +184,12 @@ function android4TouchInitScript({ keyboard, touch, share, swap, houdini, softwa
     "if awk '$2==\"/android/system/lib/arm\" { mounted=1 } END { exit !mounted }' /proc/mounts; then v86_arm_abi=armeabi-v7a; else v86_arm_abi=none; fi\nprintf '\\nro.product.cpu.abi2=%s\\n' \"$v86_arm_abi\" >>/android/default.prop\n" : "";
   const glHelper = softwareOpenGL ?
     `dd if=/dev/sr0 bs=2048 skip=${ANDROID4_SOFTWARE_OPENGL_HELPER_SECTOR} count=1 2>/dev/null|sh\n` : "";
+  const dalvik = dalvikFast ?
+    `printf '\ndalvik.vm.execution-mode=int:fast\n' >>/android/default.prop
+` : "";
   return `post_detect()
 {
-${abi}${armHelper}${armAbi}${glHelper}${share ? ANDROID4_SHARE_INSTALL : ""}${touch ? ANDROID4_TOUCH_CONFIG : ""}${keyboard ? ANDROID4_IME_INSTALL(swap) : ""}${swap && !keyboard ? android4SwapInitScript(share || softwareOpenGL) : ""}}
+${abi}${dalvik}${guestTuning ? window.android4RunGuestTuning : ""}${armHelper}${armAbi}${glHelper}${share ? ANDROID4_SHARE_INSTALL : ""}${touch ? ANDROID4_TOUCH_CONFIG : ""}${keyboard ? ANDROID4_IME_INSTALL(swap) : ""}${swap && !keyboard ? android4SwapInitScript(share || softwareOpenGL) : ""}}
 `;
 }
 
@@ -168,7 +212,7 @@ async function android4TouchInitramfsSuffix(options) {
   let archive = new Uint8Array(script.length + trailer.length);
   archive.set(script);
   archive.set(trailer, script.length);
-  if (options.keyboard || options.share || options.houdini || options.softwareOpenGL) {
+  if (options.keyboard || options.share || options.houdini || options.softwareOpenGL || options.dalvikFast || options.guestTuning) {
     // Compress the combined hook to fit beside the original initramfs within
     // the last ISO sector. Linux unpacks both archive members at boot.
     const compressed = new Blob([archive]).stream().pipeThrough(new CompressionStream("gzip"));
@@ -221,7 +265,7 @@ async function android4SoftwareOpenGLHelperPatch(readBytes) {
 
 async function prepareAndroid4TouchGuestPatches(readBytes, {
   keyboard = false, touch = true, share = false, swap = false, houdini = false,
-  softwareOpenGL = false, fixAbi = false,
+  softwareOpenGL = false, fixAbi = false, dalvikFast = false, guestTuning = "",
 } = {}) {
   const matches = (actual, expected) => actual?.length === expected.length &&
     expected.every((byte, index) => actual[index] === byte);
@@ -240,10 +284,11 @@ async function prepareAndroid4TouchGuestPatches(readBytes, {
     throw new Error("Android touch could not verify the original ISO initramfs and its padding.");
   }
 
-  const [suffix, armHelper, glHelper] = await Promise.all([
-    android4TouchInitramfsSuffix({ keyboard, touch, share, swap, houdini, softwareOpenGL, fixAbi }),
+  const [suffix, armHelper, glHelper, perfHelper] = await Promise.all([
+    android4TouchInitramfsSuffix({ keyboard, touch, share, swap, houdini, softwareOpenGL, fixAbi, dalvikFast, guestTuning }),
     houdini ? android4HoudiniHelperPatch(readBytes) : null,
     softwareOpenGL ? android4SoftwareOpenGLHelperPatch(readBytes) : null,
+    guestTuning ? window.android4GuestTuningPatch(readBytes, guestTuning) : null,
   ]);
   if (suffix.length > ANDROID4_TOUCH_PADDING_BYTES) throw new Error("Android touch initramfs exceeds the reserved ISO sector.");
   const lengths = new Uint8Array(8);
@@ -256,6 +301,7 @@ async function prepareAndroid4TouchGuestPatches(readBytes, {
     { offset: ANDROID4_TOUCH_INITRD_END, bytes: suffix },
     ...(armHelper ? [armHelper] : []),
     ...(glHelper ? [glHelper] : []),
+    ...(perfHelper ? [perfHelper] : []),
   ];
 }
 
@@ -360,7 +406,7 @@ class BoundedImportedImageBuffer {
 
   async enableAndroid4PerformanceBoot({ persistData = false, portrait = false, touch = false, keyboard = false,
     geometry, shareDevice = null, houdini = false, softwareOpenGL = false,
-    legacyJNI = false, serialConsole = false, fixAbi = false } = {}) {
+    legacyJNI = false, serialConsole = false, fixAbi = false, dalvikFast = false, guestTuning = "" } = {}) {
     if (this.destroyed) throw new Error("The ISO was closed before Android fast boot could start.");
     if (!this.#android4BootAvailable) {
       throw new Error("Android fast boot requires a verified Android-x86 4.4-r1 no-SSE3 ISO.");
@@ -388,14 +434,15 @@ class BoundedImportedImageBuffer {
         this.#bootPreflight.keyboard !== keyboard || this.#bootPreflight.shareDevice !== shareDevice ||
         this.#bootPreflight.houdini !== houdini || this.#bootPreflight.softwareOpenGL !== softwareOpenGL ||
         this.#bootPreflight.legacyJNI !== legacyJNI ||
-        this.#bootPreflight.serialConsole !== serialConsole || this.#bootPreflight.fixAbi !== fixAbi)) {
+        this.#bootPreflight.serialConsole !== serialConsole || this.#bootPreflight.fixAbi !== fixAbi ||
+        this.#bootPreflight.dalvikFast !== dalvikFast || this.#bootPreflight.guestTuning !== guestTuning)) {
       throw new Error("Android fast boot options cannot change after preparation starts.");
     }
     const preflight = this.#bootPreflight ??= {
       persistData, videoMode, touch, keyboard, shareDevice, houdini, softwareOpenGL, legacyJNI,
-      serialConsole, fixAbi,
+      serialConsole, fixAbi, dalvikFast, guestTuning,
       preparation: this.#prepareAndroid4BootPatches({ persistData, videoMode, touch, keyboard, shareDevice,
-        houdini, softwareOpenGL, legacyJNI, serialConsole, fixAbi }),
+        houdini, softwareOpenGL, legacyJNI, serialConsole, fixAbi, dalvikFast, guestTuning }),
     };
     try {
       await preflight.preparation;
@@ -406,7 +453,7 @@ class BoundedImportedImageBuffer {
   }
 
   async #prepareAndroid4BootPatches({ persistData, videoMode, touch, keyboard, shareDevice,
-    houdini, softwareOpenGL, legacyJNI, serialConsole, fixAbi }) {
+    houdini, softwareOpenGL, legacyJNI, serialConsole, fixAbi, dalvikFast, guestTuning }) {
     const readRecord = async ({ offset, hex }) => {
       const expected = Uint8Array.from(hex.match(/../g), (byte) => Number.parseInt(byte, 16));
       const actual = await this.#readBytes(offset, expected.length);
@@ -433,10 +480,10 @@ class BoundedImportedImageBuffer {
         throw new Error("Android fast boot could not verify the original ISO boot menu.");
       }
     }
-    const guestPatches = persistData || touch || shareDevice || houdini || softwareOpenGL || fixAbi ?
+    const guestPatches = persistData || touch || shareDevice || houdini || softwareOpenGL || fixAbi || dalvikFast || guestTuning ?
       await window.prepareAndroid4TouchGuestPatches(this.#readBytes.bind(this), {
         touch, keyboard, share: shareDevice !== null, swap: persistData, houdini, softwareOpenGL,
-        fixAbi,
+        fixAbi, dalvikFast, guestTuning,
     }) : [];
     const legacyJNIPatches = legacyJNI ? await this.#prepareLegacyJNIPatches() : [];
     if (this.destroyed) throw new Error("The ISO was closed before Android fast boot could start.");
@@ -941,7 +988,7 @@ window.createAndroid4PortraitVgaBios = function (source, geometry) {
   }
 
   async function createAndroid4GpuShareVariant(overlay, shareDevice,
-    { soundBlaster = false, hostVideo = false } = {}) {
+    { soundBlaster = false, hostVideo = false, dalvikFast = false, guestTuning = "" } = {}) {
     // The GPU path always has a prepared Android data disk at sda. The Files
     // snapshot, when present, is the second IDE disk, sdb, for the entire boot.
     if (shareDevice !== null && shareDevice !== "sdb") {
@@ -1003,8 +1050,16 @@ on property:sys.boot_completed=1
 V86_VIDEO_PORT
 ` : "";
     const functionStart = "post_detect()\n{\n";
-    const merged = functionStart + abi + hook.slice(functionStart.length, -2) +
-      armAbi + audioDriver + shareInstall + videoPort + "}\n";
+    const dalvik = dalvikFast ?
+      `printf '\ndalvik.vm.execution-mode=int:fast\n' >>/android/default.prop
+` : "";
+    const perfHelper = guestTuning && await root.android4GuestTuningPatch(
+      (offset, length) => new Promise((resolve, reject) =>
+        original.get(offset, length, (bytes, error) => error ? reject(error) : resolve(bytes))),
+      guestTuning,
+    );
+    const merged = functionStart + abi + dalvik + hook.slice(functionStart.length, -2) +
+      armAbi + audioDriver + (perfHelper ? root.android4RunGuestTuning : "") + shareInstall + videoPort + "}\n";
     const packed = await compress(archiveHook(merged));
     const suffixLength = 1 + packed.length;
     if (suffixLength > INITRD_GAP) throw new Error("Android GPU Share hook exceeds the ISO sector");
@@ -1038,8 +1093,10 @@ V86_VIDEO_PORT
       replacements.set(MENU_OFFSET, revisedMenu);
       for (const offset of MENU_RECORDS) replacements.set(offset, encodedLength(revisedMenuBytes.length));
     }
-    return new patchClass(original.base, original.patches.map(item => replacements.has(item.offset)
-      ? { offset: item.offset, bytes: replacements.get(item.offset) } : item));
+    const patches = original.patches.map(item => replacements.has(item.offset)
+      ? { offset: item.offset, bytes: replacements.get(item.offset) } : item);
+    if (perfHelper) patches.push(perfHelper);
+    return new patchClass(original.base, patches);
   }
 
   root.createAndroid4GpuShareVariant = createAndroid4GpuShareVariant;
@@ -1831,10 +1888,13 @@ window.StandardWorkerV86 = class StandardWorkerV86 {
       }
       const disks = Object.fromEntries(Array.from(this.#media,
         ([name, buffer]) => [name, { byteLength: buffer.byteLength }]));
-      this.#workerURL = URL.createObjectURL(new Blob([
-        'importScripts("v86app://app/assets/standard-worker/engine.js");',
-      ], { type: "text/javascript" }));
-      this.#worker = new Worker(this.#workerURL);
+      const engineURL = new URL("/GQTDH0WWKXK1/assets/standard-worker/engine.js", location.href);
+      if (location.protocol === "v86app:") {
+        this.#workerURL = URL.createObjectURL(new Blob([
+          `importScripts(${JSON.stringify(engineURL.href)});`,
+        ], { type: "text/javascript" }));
+      }
+      this.#worker = new Worker(this.#workerURL || engineURL);
       this.#worker.onmessage = event => this.#receive(event.data);
       this.#worker.onerror = event => this.#fatal(event.message || "Standard Worker failed to load");
       this.#worker.postMessage({ type: "start", canvas: offscreen,
@@ -1886,7 +1946,7 @@ window.StandardWorkerV86 = class StandardWorkerV86 {
     for (const abort of this.#diskRequests.values()) abort.abort();
     this.#diskRequests.clear();
     this.#worker.terminate();
-    URL.revokeObjectURL(this.#workerURL);
+    if (this.#workerURL) URL.revokeObjectURL(this.#workerURL);
     this.#canvas.remove();
     for (const [child, display] of this.#previousDisplay) child.style.display = display;
     this.#listeners.clear();
@@ -2343,7 +2403,8 @@ window.StandardWorkerV86 = class StandardWorkerV86 {
 "use strict";
 
 (() => {
-  const catalogKey = "v86.web.catalog.v1";
+  const storageSuffix = "";
+  const catalogKey = "v86.web.catalog.v1" + storageSuffix;
   const supported = window.isSecureContext && navigator.storage?.getDirectory && navigator.locks;
   const info = document.querySelector("#browser-install-info");
   if (!supported) {
@@ -2415,7 +2476,7 @@ window.StandardWorkerV86 = class StandardWorkerV86 {
   }
 
   async function directory() {
-    return (await navigator.storage.getDirectory()).getDirectoryHandle("v86-web", { create: true });
+    return (await navigator.storage.getDirectory()).getDirectoryHandle("v86-web" + storageSuffix, { create: true });
   }
 
   const readCatalog = () => JSON.parse(localStorage.getItem(catalogKey)) ?? { selectedId: null, images: [] };
@@ -2524,9 +2585,10 @@ window.StandardWorkerV86 = class StandardWorkerV86 {
     catch (error) { worker.stop(); throw error; }
     return {
       read: (offset, length) => worker.call("read", { offset, length }),
-      write(offset, bytes) {
-        const copy = bytes.slice();
-        return worker.call("write", { offset, bytes: copy }, [copy.buffer]);
+      write(offset, bytes, transferOwnership = false) {
+        const data = transferOwnership && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+          ? bytes : bytes.slice();
+        return worker.call("write", { offset, bytes: data }, [data.buffer]);
       },
       flush: () => worker.call("flush"),
       close: () => worker.call("close").finally(() => worker.stop()),
@@ -2715,13 +2777,14 @@ window.StandardWorkerV86 = class StandardWorkerV86 {
   const status = document.querySelector("#browser-share-status");
   const picker = document.querySelector("#browser-share-picker");
   const storeName = "files";
+  const storageSuffix = "";
   let database;
   let busy = false;
   const videoInstaller = "V86HostVideo.apk";
 
   function openDatabase() {
     return database ??= new Promise((resolve, reject) => {
-      const request = indexedDB.open("v86-web-shared-files", 1);
+      const request = indexedDB.open("v86-web-shared-files" + storageSuffix, 1);
       request.onupgradeneeded = () => request.result.createObjectStore(storeName, { keyPath: "key" });
       request.onsuccess = () => {
         const result = request.result;
@@ -3091,7 +3154,31 @@ const browserFullscreen = document.body.classList.contains("web-app");
 const androidEdition = document.body.dataset.edition === "android";
 const hostVideoDialog = $("host-video-dialog");
 const hostVideoToggle = $("host-video-enabled");
-const hostVideoPreference = "v86app.android.hostVideo.v1";
+const storageSuffix = "";
+const perfPreview = !!browserHost && (true || storageSuffix === "-perf");
+const leanKitKatSha256 = "34dd4fc30b29297f57c24257848be20a836d02264a2bb3948bcbb159f2e2e599";
+if (perfPreview) ANDROID4_SUPPORTED_ISO_SHA256.add(leanKitKatSha256);
+const perfFlags = new URLSearchParams(location.search);
+const guestPerfControls = {
+  lowRam: $("perf-low-ram"), lean: $("perf-lean"),
+  gpuWorker: $("perf-gpu-worker"),
+};
+if (perfPreview && androidEdition) {
+  document.body.classList.add("perf-preview");
+  $("android-perf-section").hidden = false;
+  for (const [key, control] of Object.entries(guestPerfControls)) {
+    const storageKey = `v86app.android.perf.${key}${storageSuffix}`;
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved === "on" || saved === "off") control.checked = saved === "on";
+    } catch (error) { console.warn("Could not load performance settings", error); }
+    control.addEventListener("change", () => {
+      try { localStorage.setItem(storageKey, control.checked ? "on" : "off"); }
+      catch (error) { console.warn("Could not save performance settings", error); }
+    });
+  }
+}
+const hostVideoPreference = "v86app.android.hostVideo.v1" + storageSuffix;
 let disconnectHostVideo = null;
 if (androidEdition && hostVideoToggle && typeof hostVideoDialog?.showModal === "function") {
   $("host-video-setup").hidden = false;
@@ -3208,10 +3295,13 @@ let workerVirglV86 = null;
 let workerVirglEngineLoad = null;
 let webgpuBridgeLoad = null;
 let selectedEngine = "standard";
-const audioOutputPreferenceKey = "v86app.standard.audioOutput.v1";
-let preferredAudioOutput = true;
+const audioOutputPreferenceKey = "v86app.standard.audioOutput.v1" + storageSuffix;
+let preferredAudioOutput = !androidEdition;
 let audioPreferenceSaveFailed = false;
-try { preferredAudioOutput = window.localStorage.getItem(audioOutputPreferenceKey) !== "off"; }
+try {
+  const savedAudio = window.localStorage.getItem(audioOutputPreferenceKey);
+  if (savedAudio === "on" || savedAudio === "off") preferredAudioOutput = savedAudio === "on";
+}
 catch (error) { audioPreferenceSaveFailed = true; console.warn("Audio preference unavailable", error); }
 ui.audioOutput.checked = preferredAudioOutput;
 let currentBootEngine = null;
@@ -3250,9 +3340,9 @@ const virglMemoryChoicesMiB = debugMetricsBridge
 if (debugMetricsBridge) ui.memorySelect.add(new Option("448 MB (Debug test)", "448"), 0);
 const legacyMemoryChoicesMiB = [256, 512, 768, 1024];
 const publicRelayURL = "wss://relay.widgetry.org/";
-const networkPreferenceKey = androidEdition ? "v86app.android.network.v1" : "v86app.network.v1";
-ui.networkMode.value = browserHost && !androidEdition ? "off" : "public";
-ui.networkAdapter.value = "ne2k";
+const networkPreferenceKey = (androidEdition ? "v86app.android.network.v1" : "v86app.network.v1") + storageSuffix;
+ui.networkMode.value = browserHost ? "off" : "public";
+ui.networkAdapter.value = perfPreview && androidEdition ? "virtio" : "ne2k";
 try {
   const savedNetwork = JSON.parse(window.localStorage.getItem(networkPreferenceKey) || "null");
   if (["off", "public", "custom"].includes(savedNetwork?.mode)) {
@@ -3641,32 +3731,50 @@ function setFullscreen(enabled) {
   publishNativeShell();
 }
 
+const gpuScreenIds = ["emugl_gpu_canvas", "virtio_gpu_fallback_canvas", "virtio_gpu_canvas"];
+const scaledEmulators = new WeakSet();
+let lastScreenFit = "";
+
+function shownGpuScreen(id) {
+  const canvas = $(id);
+  return canvas && canvas.style.display !== "none" ? canvas : null;
+}
+
 function updateScreenScale() {
-  if (!emulator || !emulatorReady || !ui.screenStage.clientWidth || viewMode !== "screen") return;
-  directTouch.cancel();
+  if (!emulator || !emulatorReady || viewMode !== "screen") return;
   const stage = ui.screenStage;
-  // v86 scales text twice (its transform and explicit dimensions), and reads
-  // those dimensions again on each call. Keep v86 at 1× and fit its container.
-  ui.screenContainer.style.transform = "";
-  emulator.screen_set_scale(1, 1);
-  const gpuScreen = [$("emugl_gpu_canvas"), $("virtio_gpu_fallback_canvas"), $("virtio_gpu_canvas")]
-    .find((element) => element && getComputedStyle(element).display !== "none");
-  const visibleChildren = Array.from(ui.screenContainer.children)
-    .filter((element) => getComputedStyle(element).display !== "none");
-  const activeScreen = gpuScreen || visibleChildren.find((element) => element.tagName === "CANVAS")
+  const stageWidth = stage.clientWidth;
+  const stageHeight = stage.clientHeight;
+  if (!stageWidth || !stageHeight) return;
+
+  // v86's adapter sets dimensions and its own transform. Keep it at 1×
+  // for this machine and fit the outer container as the viewport changes.
+  if (!scaledEmulators.has(emulator)) {
+    scaledEmulators.add(emulator);
+    lastScreenFit = "";
+    emulator.screen_set_scale(1, 1);
+  }
+  const gpuScreen = gpuScreenIds.map(shownGpuScreen).find(Boolean);
+  const children = ui.screenContainer.children;
+  const visibleChildren = gpuScreen ? [] : Array.from(children).filter(element =>
+    !element.hidden && element.style.display !== "none" &&
+    (element.style.display !== "" || getComputedStyle(element).display !== "none"));
+  const activeScreen = gpuScreen || visibleChildren.find(element => element.tagName === "CANVAS")
     || visibleChildren[0];
-  const sourceWidth = activeScreen?.getBoundingClientRect().width;
-  const sourceHeight = activeScreen?.getBoundingClientRect().height;
+  const sourceWidth = activeScreen?.offsetWidth;
+  const sourceHeight = activeScreen?.offsetHeight;
   const width = sourceWidth >= 100 ? sourceWidth : guestWidth;
   const height = sourceHeight >= 100 ? sourceHeight : guestHeight;
-  // The VirtIO canvas is an absolute overlay. Give its container the overlay's
-  // dimensions so Flexbox centers the real guest display, not the old VGA one.
-  ui.screenContainer.style.width = gpuScreen ? `${width}px` : "";
-  ui.screenContainer.style.height = gpuScreen ? `${height}px` : "";
   const margin = fullscreen ? 0 : 12;
-  const scale = Math.max(0.1, Math.min(
-    (stage.clientWidth - margin) / width, (stage.clientHeight - margin) / height));
-  ui.screenContainer.style.transform = `scale(${scale})`;
+  const fit = `${gpuScreen?.id}:${width}:${height}:${stageWidth}:${stageHeight}:${margin}`;
+  if (fit !== lastScreenFit) {
+    lastScreenFit = fit;
+    directTouch.cancel();
+    ui.screenContainer.style.width = gpuScreen ? `${width}px` : "";
+    ui.screenContainer.style.height = gpuScreen ? `${height}px` : "";
+    const scale = Math.max(0.1, Math.min((stageWidth - margin) / width, (stageHeight - margin) / height));
+    ui.screenContainer.style.transform = `scale(${scale})`;
+  }
   gpuScreenObserver.takeRecords();
   lastGPUScreenSignature = gpuScreenSignature();
   syncDisplayPath();
@@ -3675,10 +3783,6 @@ function updateScreenScale() {
 function syncDisplayPath() {
   let path = "Not running";
   if (emulator && emulatorReady) {
-    const shown = (id) => {
-      const element = $(id);
-      return element && getComputedStyle(element).display !== "none";
-    };
     // This is an implementation detail of the pinned v64 plugin. A WebGPU
     // adapter alone does not establish that Linux used accelerated OpenGL.
     const gpu = currentBootEngine === "virgl"
@@ -3687,8 +3791,8 @@ function syncDisplayPath() {
       Number(gpu?.virgl?.submitted) > 0 && Number(gpu?.virgl?.completed) > 0 &&
       Number(gpu?.stats?.errors) === 0;
     path = currentAndroid4Emugl
-      ? shown("emugl_gpu_canvas")
-        ? "Guest OpenGL · WebGL2"
+      ? shownGpuScreen("emugl_gpu_canvas")
+        ? currentEmuGLDisplay?.worker ? "Guest OpenGL · WebGL2 worker" : "Guest OpenGL · WebGL2"
         : "Guest GPU · waiting for first frame"
       : currentBootEngine === "virgl"
       ? currentBootGpuLevel === "2d" ? "VirtIO 2D · same v64 CPU · guest software drawing"
@@ -3703,8 +3807,8 @@ function syncDisplayPath() {
         ? emulator.adapter_renderer
           ? "GeForce 6800 · WebGPU adapter available; guest 3D unverified"
           : "GeForce 6800 · VGA setup; WebGPU renderer unavailable"
-      : shown("virtio_gpu_canvas") ? "VirtIO 2D · WebGL2"
-        : shown("virtio_gpu_fallback_canvas") ? "VirtIO 2D · Canvas2D"
+      : shownGpuScreen("virtio_gpu_canvas") ? "VirtIO 2D · WebGL2"
+        : shownGpuScreen("virtio_gpu_fallback_canvas") ? "VirtIO 2D · Canvas2D"
           : currentBootEngine === "virtio" ? "VGA/VBE · VirtIO scanout inactive"
             : "VGA/VBE · guest software drawing";
     if (currentBootEngine === "virgl" &&
@@ -3713,8 +3817,16 @@ function syncDisplayPath() {
     }
     if (gpu?.__v86DebugForceReadback) path += " · VirGL readback test";
   }
-  ui.displayPath.textContent = `Display path: ${path}`;
+  const label = `Display path: ${path}`;
+  if (ui.displayPath.textContent !== label) ui.displayPath.textContent = label;
 }
+
+if (perfPreview) window.v86PerfMetrics = () => ({
+  audio: window.V86_KITKAT_AUDIO_METRICS ?? null,
+  graphicsWorker: currentEmuGLDisplay?.worker === true,
+  renderer: currentEmuGLDisplay?.host.rendererMetrics?.() ?? null,
+  disk: currentBootScratchBuffer ? { ...currentBootScratchBuffer.stats } : null,
+});
 
 function syncInputAdapters() {
   if (!emulator || !emulatorReady) return;
@@ -4003,7 +4115,8 @@ function android4CpuModeAvailable(profile = selectedAndroid4BootProfile()) {
 }
 
 function selectedAndroid4CpuMode(profile = selectedAndroid4BootProfile()) {
-  return android4CpuModeAvailable(profile) && ui.cpuMode.value === "bounded64" ? "bounded64" : "jit";
+  if (profile === "standard") return "jit";
+  return android4CpuModeAvailable(profile) && ui.cpuMode.value === "bulk-clear" ? "bulk-clear" : "bounded64";
 }
 
 function androidClockAvailable() {
@@ -4233,6 +4346,7 @@ function sampleDebugMetrics(event = null, details = null) {
       adapterWebGPUDeviceReady: !!emulator?.adapter_renderer?.executor?.device,
       nv40Display: sampleNV40DisplayState(cpu),
       audioOutput: currentBootAudioOutput,
+      audioMetrics: window.V86_KITKAT_AUDIO_METRICS,
       standardCpu: currentBootEngine === "standard" ? sampleStandardCpuState(cpu) : null,
       configuredRamMiB: currentBootMemoryMiB,
       cpuMode: currentBootCpuMode,
@@ -4502,18 +4616,21 @@ class NativeBackedDiskBuffer {
     this.destroyed = false;
     this.bootSector = null;
     this.browserDisk = info.browserDisk;
+    this.pendingWrites = null;
+    this.closePromise = null;
     this.writeQueue = Promise.resolve();
     this.stats = {
       readCalls: 0, readBytes: 0, rangeRequests: 0, rangeWaitMs: 0,
       maxRangeWaitMs: 0, writeCalls: 0, writeBytes: 0,
       writeChunks: 0, writeChunkWaitMs: 0, maxWriteChunkWaitMs: 0,
+      flushCount: 0, flushWaitMs: 0, maxFlushWaitMs: 0,
     };
   }
 
   load() { queueMicrotask(() => this.onload?.(Object.create(null))); }
 
   fail(error) {
-    if (this.failed || this.destroyed) return;
+    if (this.failed || this.destroyed || this.closePromise) return;
     this.failed = true;
     console.error("Scratch disk I/O failed", error);
     showError(`Scratch disk I/O failed: ${error?.message || String(error)}`);
@@ -4521,7 +4638,7 @@ class NativeBackedDiskBuffer {
   }
 
   get(offset, length, callback, options) {
-    if (this.failed || this.destroyed) return;
+    if (this.failed || this.destroyed || this.closePromise) return;
     if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || length <= 0 ||
         length > 16 * 1024 * 1024 || offset < 0 || offset + length > this.byteLength) {
       this.fail(new Error("Scratch disk read is invalid or too large"));
@@ -4531,9 +4648,17 @@ class NativeBackedDiskBuffer {
     if (signal?.aborted) return;
     this.stats.readCalls++;
     this.stats.readBytes += length;
+    this.pendingWrites = null;
     if (this.browserDisk) {
-      this.writeQueue.then(() => {
-        if (!signal?.aborted && !this.destroyed) return this.browserDisk.read(offset, length);
+      this.writeQueue.then(async () => {
+        if (signal?.aborted || this.destroyed) return null;
+        const begun = performance.now();
+        const bytes = await this.browserDisk.read(offset, length);
+        const elapsed = performance.now() - begun;
+        this.stats.rangeRequests++;
+        this.stats.rangeWaitMs += elapsed;
+        this.stats.maxRangeWaitMs = Math.max(this.stats.maxRangeWaitMs, elapsed);
+        return bytes;
       }).then(bytes => {
         if (bytes && !signal?.aborted && !this.destroyed) callback(bytes);
       }).catch(error => this.fail(error));
@@ -4597,7 +4722,7 @@ class NativeBackedDiskBuffer {
   }
 
   set(offset, data, callback) {
-    if (this.failed || this.destroyed) return;
+    if (this.failed || this.destroyed || this.closePromise) return;
     const bytes = data instanceof Uint8Array ? data.slice() : new Uint8Array(data).slice();
     if (!Number.isSafeInteger(offset) || offset < 0 || offset % 512 !== 0 ||
         bytes.length === 0 || bytes.length % 512 !== 0 || offset + bytes.length > this.byteLength) {
@@ -4606,15 +4731,44 @@ class NativeBackedDiskBuffer {
     }
     this.stats.writeCalls++;
     this.stats.writeBytes += bytes.length;
-    this.writeQueue = this.writeQueue.then(async () => {
-      if (this.failed || this.destroyed) return;
-      const chunkBytes = NativeBackedDiskBuffer.writeChunkBytes;
-      for (let position = 0; position < bytes.length; position += chunkBytes) {
-        if (this.failed || this.destroyed) return;
+
+    if (!this.pendingWrites) {
+      const batch = [];
+      this.pendingWrites = batch;
+      // Publish the barrier immediately. Reboot and update both await it.
+      this.writeQueue = this.writeQueue.then(() => {
+        if (this.pendingWrites === batch) this.pendingWrites = null;
+        return this.writeBatch(batch);
+      }).catch(error => this.fail(error));
+    }
+    this.pendingWrites.push({ offset, bytes, callback });
+  }
+
+  async writeBatch(batch) {
+    const chunkBytes = NativeBackedDiskBuffer.writeChunkBytes;
+    for (let start = 0; start < batch.length && !this.failed; ) {
+      const { offset, bytes: first } = batch[start];
+      let length = first.length;
+      let end = start + 1;
+      while (end < batch.length && offset + length === batch[end].offset &&
+          length + batch[end].bytes.length <= chunkBytes) {
+        length += batch[end++].bytes.length;
+      }
+
+      let bytes = first;
+      if (end > start + 1) {
+        bytes = new Uint8Array(length);
+        for (let index = start, position = 0; index < end; index++) {
+          bytes.set(batch[index].bytes, position);
+          position += batch[index].bytes.length;
+        }
+      }
+      const bootSector = offset === 0 && this.bootSector ? bytes.slice(0, 512) : null;
+      for (let position = 0; position < length && !this.failed; position += chunkBytes) {
         const chunk = bytes.subarray(position, position + chunkBytes);
         const begun = performance.now();
         if (this.browserDisk) {
-          await this.browserDisk.write(offset + position, chunk);
+          await this.browserDisk.write(offset + position, chunk, length <= chunkBytes);
         } else {
           await scratchBridge.postMessage({
             op: "write", imageId: this.imageId,
@@ -4626,18 +4780,33 @@ class NativeBackedDiskBuffer {
         this.stats.writeChunkWaitMs += elapsed;
         this.stats.maxWriteChunkWaitMs = Math.max(this.stats.maxWriteChunkWaitMs, elapsed);
       }
-      if (this.failed || this.destroyed) return;
-      if (offset === 0 && this.bootSector) this.bootSector.set(bytes.subarray(0, 512));
-      callback();
-    }).catch((error) => this.fail(error));
+      if (this.failed) return;
+      if (bootSector) this.bootSector.set(bootSector);
+      for (; start < end; start++) batch[start].callback();
+    }
+  }
+
+  async flush() {
+    await this.writeQueue;
+    if (!this.browserDisk) return;
+    const begun = performance.now();
+    await this.browserDisk.flush();
+    const elapsed = performance.now() - begun;
+    this.stats.flushCount++;
+    this.stats.flushWaitMs += elapsed;
+    this.stats.maxFlushWaitMs = Math.max(this.stats.maxFlushWaitMs, elapsed);
   }
 
   get_buffer(callback) { callback(); }
   get_state() { return []; }
   set_state() {}
   destroy() {
-    this.destroyed = true;
-    return this.browserDisk?.close();
+    this.pendingWrites = null;
+    this.closePromise ??= this.writeQueue.then(() => {
+      this.destroyed = true;
+      return this.browserDisk?.close();
+    });
+    return this.closePromise;
   }
 }
 
@@ -4676,12 +4845,18 @@ async function boot() {
   setBootPending(true);
   await Promise.all([android4SettingsWrite, machineSettingsWrite]);
   const bootEngine = selectedEngine;
-  const useStandardWorker = bootEngine === "standard" && !!debugMetricsBridge && ui.standardWorker.checked;
   if (imageBridge && !imageStorageReady) await refreshImageStatus();
   const image = selectedImage();
   const android4BootProfile = selectedAndroid4BootProfile(image, bootEngine);
+  const quickBoot = android4BootProfile !== "standard";
+  const dalvikFast = quickBoot && perfFlags.has("dalvik-fast");
   const gpuDiagnostic = guestGpuAvailable && bootEngine === "standard" &&
     android4BootProfile !== "standard" && ui.android4Emugl.checked;
+  const useStandardWorker = bootEngine === "standard" &&
+    ((!!debugMetricsBridge && ui.standardWorker.checked) ||
+      (!gpuDiagnostic && !!browserHost && perfFlags.has("vga-worker") &&
+        (!quickBoot || ui.networkMode.value === "off" || ui.networkAdapter.value === "ne2k") &&
+        typeof HTMLCanvasElement.prototype.transferControlToOffscreen === "function"));
   const android4DisplayDetail = selectedAndroid4DisplayDetail();
   const pageFaultDiagnostic = window.Android4DebugPageFaultRing?.shouldUseDiagnosticCore({
     debugBridge: debugMetricsBridge, launchFlag: debugFennecPageFaultLaunch,
@@ -4731,6 +4906,7 @@ async function boot() {
   const softwareOpenGL = android4BootProfile !== "standard" && ui.android4SoftwareGl.checked;
   const legacyJNI = android4BootProfile !== "standard" && ui.android4LegacyJNI.checked;
   let gpuIsoHash = null;
+  let verifiedIsoHash = null;
   if (gpuDiagnostic) {
     try {
       if (useStandardWorker || !bootScratchInfo?.prepared || selectedMemoryMiB() !== 512 ||
@@ -4741,7 +4917,7 @@ async function boot() {
       if (!ANDROID4_SUPPORTED_ISO_SHA256.has(proof?.sha256)) {
         throw new Error("The selected ISO differs from the verified GPU image.");
       }
-      gpuIsoHash = proof.sha256;
+      gpuIsoHash = verifiedIsoHash = proof.sha256;
       ui.android4EmuglNote.classList.remove("error");
     } catch (error) {
       setBootPending(false);
@@ -4764,6 +4940,7 @@ async function boot() {
       if (!ANDROID4_SUPPORTED_ISO_SHA256.has(proof?.sha256)) {
         throw new Error("The selected ISO differs from the supported image.");
       }
+      verifiedIsoHash = proof.sha256;
       ui.android4LegacyJNINote.classList.remove("error");
     } catch (error) {
       const message = `Legacy app compatibility could not start: ${error?.message || String(error)}`;
@@ -4804,6 +4981,15 @@ async function boot() {
     ui.networkNote.classList.add("error");
     return;
   }
+  const legacyNet = perfPreview && quickBoot && !useStandardWorker && network.device?.type === "virtio";
+  const guestTuning = quickBoot ? window.android4GuestBootTuning({
+    lowRam: selectedMemoryMiB() <= 512 && !perfFlags.has("stock-memory") &&
+      (perfFlags.has("low-ram") || (perfPreview && androidEdition && guestPerfControls.lowRam.checked)),
+    lean: verifiedIsoHash === leanKitKatSha256 || perfFlags.has("lean-guest") ||
+      (perfPreview && androidEdition && guestPerfControls.lean.checked),
+    virtioNet: legacyNet,
+  }) : "";
+  let emuglAssets;
   let bootImageBuffer;
   let bootShare = null;
   let vgaBios = { url: ASSETS.vgaBios };
@@ -4822,14 +5008,18 @@ async function boot() {
         // appended guest setup supplies the input config for TouchKit instead.
         touch: gpuDiagnostic ? false : touchscreen, keyboard: automaticKeyboard,
         shareDevice: gpuDiagnostic ? null : bootShare ? (attachScratch ? "sdb" : "sda") : null,
-        houdini, softwareOpenGL, legacyJNI, serialConsole: gpuDiagnostic || !!debugSerialBridge ||
+        houdini, softwareOpenGL,
+        legacyJNI: legacyJNI && verifiedIsoHash !== leanKitKatSha256,
+        serialConsole: gpuDiagnostic || !!debugSerialBridge ||
           Boolean(browserHost && houdini),
         // The pinned GPU overlay verifies the original quick-boot hook. It
         // adds the same ABI fix after that verification in its boot variant.
-        fixAbi: !gpuDiagnostic,
+        fixAbi: !gpuDiagnostic, dalvikFast: dalvikFast && !gpuDiagnostic,
+        guestTuning: gpuDiagnostic ? "" : guestTuning,
       });
       if (gpuDiagnostic) {
-        const { prefix: assetPrefix } = await loadEmuGLDiagnosticAssets();
+        emuglAssets = await loadEmuGLDiagnosticAssets();
+        const assetPrefix = emuglAssets.prefix;
         const prefix = `${assetPrefix}${houdini ? "houdini-touch/" : "touch/"}`;
         const response = await fetch(`${prefix}manifest.json`);
         if (!response.ok) throw new Error("Guest GPU ISO overlay manifest is unavailable.");
@@ -4854,7 +5044,7 @@ async function boot() {
         const gpuOverlay = {
           ...overlay, buffer: await window.createAndroid4GpuShareVariant(
             overlay, bootShare ? (attachScratch ? "sdb" : "sda") : null,
-            { soundBlaster: preferredAudioOutput, hostVideo }),
+            { soundBlaster: preferredAudioOutput, hostVideo, dalvikFast, guestTuning }),
         };
         bootImageBuffer = gpuDiagnostic &&
           (displayGeometry.width !== 360 || displayGeometry.height !== 640)
@@ -4973,7 +5163,8 @@ async function boot() {
   const cpuMode = bootEngine === "virgl" ? selectedCpuMode() : standardCpuMode;
   const clockRate = selectedClockRate();
   const gpuLevel = bootEngine === "virgl" ? selectedGpuLevel() : null;
-  const cpuDescription = cpuMode === "bounded64" ? " · Bounded JIT cache test"
+  const cpuDescription = cpuMode === "bounded64" ? " · Incremental JIT eviction"
+    : cpuMode === "bulk-clear" ? " · Full JIT cache clear (control)"
     : cpuMode === "interpreter" ? " · Interpreter"
     : cpuMode === "capped" ? " · Capped JIT"
       : cpuMode === "budgetjit" ? " · 96 MB JIT budget"
@@ -5008,7 +5199,8 @@ async function boot() {
   closeControls();
 
   try {
-    const Engine = gpuDiagnostic ? emuglV86
+    if (legacyNet && !emuglAssets) emuglAssets = await loadEmuGLDiagnosticAssets();
+    const Engine = gpuDiagnostic || legacyNet ? emuglV86
       : useStandardWorker ? window.StandardWorkerV86
         : await loadEngine(bootEngine === "nv40" ? "virgl" : bootEngine, cpuMode);
     if (typeof Engine !== "function") throw new Error("The Standard Worker bridge is unavailable.");
@@ -5088,7 +5280,31 @@ async function boot() {
       }, 128 * 1024, 2 * 1024 * 1024);
     }
     if (attachScratch || bootShare) options.boot_order = 0x123; // Boot the imported CD-ROM first.
-    emulator = useStandardWorker ? new Engine(options, { touchscreen }) : new Engine(options);
+    window.V86_KITKAT_LEGACY_NET = legacyNet;
+    window.V86_KITKAT_DISABLE_SB16 = perfPreview && androidEdition && !audioOutput;
+    window.V86_KITKAT_AUDIO_LATENCY = androidEdition && !perfFlags.has("interactive-audio")
+      ? "playback" : "interactive";
+    window.V86_KITKAT_AUDIO_METRICS = null;
+    // Initialize the worker before creating the VM so no guest packets can
+    // reach a renderer that has not finished loading.
+    let workerDisplay;
+    const gpuWorkerRequested = perfFlags.has("gpu-worker") ||
+      (perfPreview && androidEdition && guestPerfControls.gpuWorker.checked);
+    if (gpuDiagnostic && browserHost && gpuWorkerRequested && !debugGpuCopyCache) {
+      try {
+        workerDisplay = await window.prepareEmuGLWorkerDisplay(emuglAssets, {
+          ...displayGeometry, normalizeCpuColorBufferY: true,
+        });
+      } catch (error) {
+        console.warn("Guest GPU worker unavailable, using the main renderer", error);
+      }
+    }
+    try {
+      emulator = useStandardWorker ? new Engine(options, { touchscreen }) : new Engine(options);
+    } catch (error) {
+      workerDisplay?.destroy();
+      throw error;
+    }
     if (hostVideo) {
       const vm = emulator;
       disconnectHostVideo = window.V86HostVideo.connect(vm, hostVideoDialog,
@@ -5097,7 +5313,7 @@ async function boot() {
     }
     if (gpuDiagnostic) {
       let firstGpuPost = true;
-      currentEmuGLDisplay = window.attachEmuGLDisplay(emulator, ui.screenContainer, {
+      const displayOptions = {
         width: displayGeometry.width, height: displayGeometry.height,
         normalizeCpuColorBufferY: true,
         copyTextureCache: debugGpuCopyCache,
@@ -5118,7 +5334,15 @@ async function boot() {
               console.warn("Could not stop the failed GPU guest", stopError));
           }
         },
-      });
+      };
+      try {
+        currentEmuGLDisplay = workerDisplay
+          ? workerDisplay.attach(emulator, ui.screenContainer, displayOptions)
+          : window.attachEmuGLDisplay(emulator, ui.screenContainer, displayOptions);
+      } catch (error) {
+        workerDisplay?.destroy();
+        throw error;
+      }
     }
     directTouch.setCanvas(gpuDiagnostic ? currentEmuGLDisplay.canvas
       : emulator.canvas || ui.screenContainer.querySelector("canvas"));
@@ -5299,7 +5523,7 @@ async function togglePower() {
       resetGuestKeyboard();
       await emulator.stop();
       await currentBootScratchBuffer?.writeQueue;
-      await currentBootScratchBuffer?.browserDisk?.flush();
+      await currentBootScratchBuffer?.flush();
     }
     else await emulator.run();
   } catch (error) { showError(`Could not change machine state: ${error.message || error}`); }
@@ -5778,9 +6002,10 @@ function syncImageControls() {
 function syncEngineControls() {
   const imageChanged = !!emulator && selectedImageId !== currentBootImageId;
   const engineChanged = !!emulator && selectedEngine !== currentBootEngine;
-  const standardWorkerChanged = !!emulator && selectedEngine === "standard" &&
+  const standardWorkerChanged = !!debugMetricsBridge && !!emulator && selectedEngine === "standard" &&
     currentBootEngine === "standard" && ui.standardWorker.checked !== !!emulator.workerMode;
-  const standardWorkerSelected = selectedEngine === "standard" && !!debugMetricsBridge && ui.standardWorker.checked;
+  const standardWorkerSelected = selectedEngine === "standard" &&
+    ((!!debugMetricsBridge && ui.standardWorker.checked) || (!!browserHost && emulator?.workerMode));
   const selectedGpuDiagnostic = guestGpuAvailable && selectedEngine === "standard" &&
     selectedAndroid4BootProfile() !== "standard" && ui.android4Emugl.checked;
   const selectedAudioOutput = selectedEngine === "standard" && !standardWorkerSelected &&
@@ -5792,8 +6017,8 @@ function syncEngineControls() {
   const virglCpuDiagnostic = !!debugMetricsBridge && selectedEngine === "virgl";
   for (const option of ui.cpuMode.options) {
     const allowed = option.value === "jit" ||
-      (android4CpuDiagnostic ? option.value === "bounded64"
-        : virglCpuDiagnostic && option.value !== "bounded64");
+      (android4CpuDiagnostic ? ["bounded64", "bulk-clear"].includes(option.value)
+        : virglCpuDiagnostic && !["bounded64", "bulk-clear"].includes(option.value));
     option.disabled = !allowed;
     option.hidden = !allowed;
   }
@@ -6020,6 +6245,7 @@ function applyImageCatalog(catalog) {
     ? catalog.selectedId : null;
   if (androidEdition) {
     const supported = importedImages.filter(item => ANDROID4_SUPPORTED_ISO_SHA256.has(item.sha256));
+    importedImages = supported;
     selectedImageId = (supported.find(item => item.id === selectedImageId) ??
       supported.find(item => item.disk?.prepared) ?? supported[0])?.id ?? null;
   }
@@ -6054,7 +6280,7 @@ function applyImageCatalog(catalog) {
     ui.android4EmuglResolution.value = ["phone", "smooth", "sharp"].includes(settings?.gpuResolution)
       ? settings.gpuResolution : "phone";
     if (androidEdition && browserHost) {
-      ui.cpuMode.value = settings?.cpuMode === "bounded64" ? "bounded64" : "jit";
+      ui.cpuMode.value = settings?.cpuMode === "bulk-clear" ? "bulk-clear" : "jit";
     }
     ui.android4LegacyJNINote.classList.remove("error");
     ui.legacyMemorySelect.value = String(isAndroid4
@@ -6065,7 +6291,7 @@ function applyImageCatalog(catalog) {
   }
   if (selectedImage()?.android4Settings) pendingAndroid4DefaultsImageId = null;
   ui.imageSelect.replaceChildren();
-  ui.imageSelect.add(new Option("Bundled Linux demo", ""));
+  if (!androidEdition) ui.imageSelect.add(new Option("Bundled Linux demo", ""));
   for (const image of importedImages) {
     ui.imageSelect.add(new Option(`${image.name} (${formatSnapshotSize(image.size)})`, image.id));
   }
@@ -6664,7 +6890,7 @@ if (browserHost) {
       if (resume) await vm.stop();
       await currentBootScratchBuffer?.writeQueue;
       if (currentBootScratchBuffer?.failed) throw new Error("Could not finish writing the guest disk.");
-      await currentBootScratchBuffer?.browserDisk?.flush();
+      await currentBootScratchBuffer?.flush();
     } catch (error) {
       await restore();
       throw error;
@@ -6680,6 +6906,10 @@ else ui.start.addEventListener("click", togglePower);
 ui.restart.addEventListener("click", async () => {
   if (!emulator || bootPending || snapshotBusy || imageBusy ||
       (machineState !== "running" && machineState !== "paused")) return;
+  if (perfPreview && androidEdition && selectedImageId !== currentBootImageId) {
+    await startAndroidEdition();
+    return;
+  }
   if (androidShareBridge && (selectedAndroid4BootProfile() !== "standard" ||
       selectedGenericFilesDrive() || currentBootFilesDriveSelected)) {
     await boot(); return;

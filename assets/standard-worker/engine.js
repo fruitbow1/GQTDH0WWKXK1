@@ -4,7 +4,11 @@
 // the guest's Wasm memory, devices, and VGA renderer all stay in one Worker.
 // Only screen pixels reach the transferred canvas; disk bytes use bounded RPC.
 self.window = self;
-importScripts("v86app://app/assets/libv86.js", "v86app://app/android4-touchkit.js");
+if (location.protocol === "blob:") {
+  importScripts("v86app://app/assets/libv86.js", "v86app://app/android4-touchkit.js");
+} else {
+  importScripts("../libv86.js", "../../android4-touchkit.js");
+}
 
 let vm = null;
 let screen = null;

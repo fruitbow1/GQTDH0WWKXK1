@@ -54,10 +54,11 @@ html:has(> .web-app) { --background: #000; }
 .web-app .app-shell { --fullscreen-top-gap: 3px; --home-indicator-gap: 8px; }
 .web-app .app-shell.fullscreen .fullscreen-gesture-zone { display: none; }
 .web-app[data-edition="android"] :is(.top-overlay, .touch-toolbar, .fit-display) { display: none; }
-.web-app[data-edition="android"] .controls-panel > :not(.panel-heading, .browser-share, .network-section, #cpu-section, #web-update-section, .panel-row:has(#restart-button)),
+.web-app[data-edition="android"] .controls-panel > :not(.panel-heading, .browser-share, .network-section, #cpu-section, #audio-output-section, #android-perf-section, #web-update-section, .panel-row:has(#restart-button)),
 .web-app[data-edition="android"] .panel-heading > div > span,
 .web-app[data-edition="android"] .panel-row > :not(#restart-button) { display: none; }
 .web-app[data-edition="android"] .panel-row:has(#restart-button) { display: block; }
+.web-app[data-edition="android"].perf-preview #image-section:not([hidden]) { display: block; }
 .web-app[data-edition="android"] .status-overlay { display: none; }
 .host-video-dialog { box-sizing: border-box; width: min(92vw, 720px); max-height: 88dvh; margin: auto; padding: 16px; overflow: auto; text-align: center; color: var(--text); background: #101718; border: 1px solid var(--border); border-radius: 16px; }
 .host-video-dialog::backdrop { background: #000b; }
