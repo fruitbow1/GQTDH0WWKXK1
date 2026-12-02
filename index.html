@@ -158,12 +158,6 @@
         </label>
         <p id="audio-output-note" aria-live="polite">Play guest sound through this device. Restart to apply.</p>
       </section>
-      <section class="cpu-section" id="android-perf-section" aria-label="Performance preview" hidden>
-        <label class="scratch-toggle"><input type="checkbox" id="perf-low-ram" checked> KitKat low-RAM mode</label>
-        <label class="scratch-toggle"><input type="checkbox" id="perf-lean"> Reduce guest background services</label>
-        <label class="scratch-toggle"><input type="checkbox" id="perf-gpu-worker"> Run guest graphics in a worker</label>
-        <p>Restart Android to apply these settings.</p>
-      </section>
       <section class="memory-section" id="android4-boot-section" aria-label="Guest boot profile" hidden>
         <label for="android4-boot-select">Guest boot profile</label>
         <select id="android4-boot-select" aria-describedby="android4-boot-note">
@@ -260,8 +254,7 @@
         <label for="cpu-mode">CPU diagnostic</label>
         <select id="cpu-mode">
           <option value="jit">Normal CPU</option>
-          <option value="bounded64">Incremental JIT eviction · 64 at a time</option>
-          <option value="bulk-clear">Full JIT cache clear (control)</option>
+          <option value="bounded64">Incremental JIT eviction · 64 at a time (test)</option>
           <option value="coldjit">Selective JIT (experimental)</option>
           <option value="budgetjit">96 MB JIT budget (experimental)</option>
           <option value="budget128">128 MB JIT budget (experimental)</option>

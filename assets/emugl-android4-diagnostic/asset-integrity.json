@@ -151,8 +151,8 @@
     {
       "name": "browser-gpu-view.js",
       "source": "integration/browser-gpu-view.js",
-      "bytes": 7587,
-      "sha256": "de9f1b16ec44a6f9e93b0ed0e3f0c294a93966c2f6762095a08c6a5fa20b5292"
+      "bytes": 4471,
+      "sha256": "f028b08aa79a8fdb995887c5f3c1f670b675a5d4fbef72adc4bf5a97f0e70079"
     },
     {
       "name": "appended-iso-payload.js",
@@ -163,8 +163,8 @@
     {
       "name": "browser-overlay.js",
       "source": "boot-overlay/browser-package/virtio-broker32/browser-overlay.js",
-      "bytes": 14345,
-      "sha256": "84b6b905546ba73d053f95502be0c79e2b6238c7a127636a321e1259e1743c81"
+      "bytes": 14198,
+      "sha256": "d7ec8d4a88cc6645416bda4fc51032cdbf9455e60d99d39f562482195cf341e4"
     },
     {
       "name": "manifest.json",
@@ -367,8 +367,8 @@
     {
       "name": "libv86-buffered-audio.js",
       "source": "production-virtio-core/libv86.js",
-      "bytes": 371434,
-      "sha256": "0e067fb7b993be58cd5f5c9d8acaedc630d7ff772e4af7c2f859be346fb712aa"
+      "bytes": 370309,
+      "sha256": "d98f5c82651e82552fbf65c4aee40e6de8d4863fe5b7c16c5400df8edcf1e022"
     }
   ]
 }

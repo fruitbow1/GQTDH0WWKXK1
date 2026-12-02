@@ -2,13 +2,12 @@
 
 importScripts("sha256.js");
 const blockSize = 4096;
-const storageSuffix = "";
 let disk;
 let diskSize;
 
 async function getDirectory() {
   const root = await navigator.storage.getDirectory();
-  return root.getDirectoryHandle("v86-web" + storageSuffix, { create: true });
+  return root.getDirectoryHandle("v86-web", { create: true });
 }
 
 function write(handle, at, bytes) {

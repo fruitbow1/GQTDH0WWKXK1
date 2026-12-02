@@ -7,11 +7,9 @@
   const ISO_SHA256 = "75b9b34c784ec057678f735a12b49541d8bf2886a442ef29c9cbe1e93187b658";
   // The Trebuchet hardware-layer repair changes only system.sfs. All ISO
   // preimages patched below (boot menu, initrd, helper sectors) are unchanged.
-  // The performance branch also accepts a pinned lean system.sfs rebuild.
   const COMPATIBLE_ISO_SHA256 = new Set([
     ISO_SHA256,
     "7596bbe252e29a2f840d47736eecda1b338fe93d3538931b354ddfb51b32035c",
-    "34dd4fc30b29297f57c24257848be20a836d02264a2bb3948bcbb159f2e2e599",
   ]);
   const ISO_BYTES = 507539456;
   const HOUDINI_VARIANT = "houdini-virtio-forksafe-select";
