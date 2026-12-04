@@ -1,0 +1,13 @@
+Experimental NV40 display adapter for the v64 emulator.
+Upstream source: https://github.com/speedyHKjournalist/v64
+Pinned source commit: bc033e209fe7add85f6f66a0b29d8c23ea896eeb
+
+v86-geforce-6800.js: v64 BSD-2-Clause license; see LICENSE.BSD-2-Clause.
+The source documents register layouts from MIT-licensed Nouveau code;
+the upstream MIT notice is included as LICENSE.MIT.
+vgabios-geforce6800.bin: derived from SeaVGABIOS rel-1.16.2 and the
+v64 NV40 backend under LGPL-3.0; see BIOS-README.md, COPYING and
+COPYING.LESSER. No NVIDIA proprietary firmware or guest driver is bundled.
+
+The optional shader worker files placed beside libv86-webgpu.js are built
+from the same pinned v64 source and share its BSD-2-Clause license.

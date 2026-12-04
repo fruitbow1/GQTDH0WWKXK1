@@ -1,0 +1,374 @@
+{
+  "schema": "v86-android4-emugl-ios-diagnostic-v1",
+  "enabledByDefault": false,
+  "sourceIsoSha256": "75b9b34c784ec057678f735a12b49541d8bf2886a442ef29c9cbe1e93187b658",
+  "scripts": [
+    "emugl-wire.js",
+    "etc1-decoder.js",
+    "gles1-state-extended.js",
+    "gles1-transform-extended.js",
+    "gles1-geometry-extended.js",
+    "gles1-lighting-compat.js",
+    "gles1-multitexture-compat.js",
+    "gles1-extended.js",
+    "gles1-blend-stream-state.js",
+    "render-control-wire.js",
+    "render-control-persistent-window.js",
+    "render-control-copy-cache.js",
+    "gles2-state-extended.js",
+    "gles2-precision-query.js",
+    "gles2-uniform-extended.js",
+    "gles2-wire.js",
+    "gles2-stream-state.js",
+    "emugl-resource-disposal.js",
+    "emugl-session.js",
+    "browser-port.js",
+    "browser-gpu-view.js",
+    "appended-iso-payload.js",
+    "browser-overlay.js"
+  ],
+  "files": [
+    {
+      "name": "emugl-wire.js",
+      "source": "host-renderer/emugl-wire.js",
+      "bytes": 19877,
+      "sha256": "f2eaaf490d3035a6db4ce65d939c07310fdb607e6ec6b122ea62aa4cf332c3fa"
+    },
+    {
+      "name": "etc1-decoder.js",
+      "source": "integration/etc1-decoder.js",
+      "bytes": 8547,
+      "sha256": "9d693d97244b529189945659f273790e66edc6c2e03cba4aadd8a72f6010fec4"
+    },
+    {
+      "name": "gles1-state-extended.js",
+      "source": "host-renderer/gles1-state-extended.js",
+      "bytes": 2544,
+      "sha256": "66b530e06cb32e9dafca8dc8bb2bcda8559474f2362f2c6a3f42641089b26d54"
+    },
+    {
+      "name": "gles1-transform-extended.js",
+      "source": "host-renderer/gles1-transform-extended.js",
+      "bytes": 5031,
+      "sha256": "7600ad3d98846b614c9d4187fbae6917c8c2f6f717b8e914d14d351c89c77eee"
+    },
+    {
+      "name": "gles1-geometry-extended.js",
+      "source": "host-renderer/gles1-geometry-extended.js",
+      "bytes": 3685,
+      "sha256": "45c7e8c83cf29761a65d9e4b6d3c8ce7edb09979a8d574ccb3ebad0d859c5758"
+    },
+    {
+      "name": "gles1-lighting-compat.js",
+      "source": "host-renderer/gles1-lighting-compat.js",
+      "bytes": 22229,
+      "sha256": "7fe3152fc077e11831a801dce1652b7670327ab6fd832b2a91bf6a7b61877ae5"
+    },
+    {
+      "name": "gles1-multitexture-compat.js",
+      "source": "host-renderer/gles1-multitexture-compat.js",
+      "bytes": 9241,
+      "sha256": "3af2d42eab526fbfaea836def75cf2ea03fce880f10c089e348b4e69756cde85"
+    },
+    {
+      "name": "gles1-extended.js",
+      "source": "host-renderer/gles1-extended.js",
+      "bytes": 64115,
+      "sha256": "af12cd1eb615fed2ba66101e8764883e2fb5d0e555921429df9ac7939ee630d7"
+    },
+    {
+      "name": "gles1-blend-stream-state.js",
+      "source": "host-renderer/gles1-blend-stream-state.js",
+      "bytes": 6651,
+      "sha256": "e45701678736493d261aec446d592b55bebbae4b04435cd7bd9dba09ad7ca511"
+    },
+    {
+      "name": "render-control-wire.js",
+      "source": "host-renderer/render-control-wire.js",
+      "bytes": 40050,
+      "sha256": "37573aefd04585ec5ebfb12de661971f22d76d3635eb17326ed2b4ddb3acaf8d"
+    },
+    {
+      "name": "render-control-persistent-window.js",
+      "source": "host-renderer/render-control-persistent-window.js",
+      "bytes": 6897,
+      "sha256": "fc97d801c38f4f969571110065ef018cc7ce2833f04e54d5651116c0c29a90ce"
+    },
+    {
+      "name": "render-control-copy-cache.js",
+      "source": "host-renderer/render-control-copy-cache.js",
+      "bytes": 4473,
+      "sha256": "60eb50fb2bbf06bee22d59f7b883113ab9050718decc55b908213c5a9b659908"
+    },
+    {
+      "name": "gles2-state-extended.js",
+      "source": "host-renderer/gles2-state-extended.js",
+      "bytes": 2591,
+      "sha256": "cd6927249ee5e34d6f11975f684d5bec9863f67c69afa4ee0a9c6e42fdf425e1"
+    },
+    {
+      "name": "gles2-precision-query.js",
+      "source": "host-renderer/gles2-precision-query.js",
+      "bytes": 1951,
+      "sha256": "e87ec8ef7ca16ee5bf0b67105906043727cb82914660cbd7adde93cd2137d4a8"
+    },
+    {
+      "name": "gles2-uniform-extended.js",
+      "source": "host-renderer/gles2-uniform-extended.js",
+      "bytes": 3919,
+      "sha256": "18086f2da9eb40544e62137d87e5acd54d43eb7deb2447217f39ba089052b101"
+    },
+    {
+      "name": "gles2-wire.js",
+      "source": "host-renderer/gles2-wire.js",
+      "bytes": 89604,
+      "sha256": "1a8809bad82d50ea5a4db919f676ffedd58e900c19dd1f2b2c07a542fc9686f8"
+    },
+    {
+      "name": "gles2-stream-state.js",
+      "source": "host-renderer/gles2-stream-state.js",
+      "bytes": 9298,
+      "sha256": "6baca0b6afff8073f868f5eb46002803aca7a61dcdabdd8af6d54a8c8d061e00"
+    },
+    {
+      "name": "emugl-resource-disposal.js",
+      "source": "host-renderer/emugl-resource-disposal.js",
+      "bytes": 3391,
+      "sha256": "e6c9ab2a53e08f3d6fb1a203ee898b4a373676a8679fbc281d8ee1812781fe94"
+    },
+    {
+      "name": "emugl-session.js",
+      "source": "host-renderer/emugl-session.js",
+      "bytes": 17826,
+      "sha256": "8910169d26e73c375c8cdaf0102352527975435a52a5b17df5b2fe0e2cd3113f"
+    },
+    {
+      "name": "browser-port.js",
+      "source": "integration/browser-port.js",
+      "bytes": 14114,
+      "sha256": "8410db7425925ed35ad6fd9a5ca91c9381ccb7303672e4fb1b82c96a7886b5cb"
+    },
+    {
+      "name": "browser-gpu-view.js",
+      "source": "integration/browser-gpu-view.js",
+      "bytes": 11957,
+      "sha256": "fb9215a225e3978d087abda99c35b64bb40020608f82d0c3e214ac26a4c076da"
+    },
+    {
+      "name": "appended-iso-payload.js",
+      "source": "boot-overlay/browser-package/virtio-broker32/appended-iso-payload.js",
+      "bytes": 3927,
+      "sha256": "2a5cd8142bee52b772460b88d07d8195f54019c4667582f7bbbe495b211d4537"
+    },
+    {
+      "name": "browser-overlay.js",
+      "source": "boot-overlay/browser-package/virtio-broker32/browser-overlay.js",
+      "bytes": 14345,
+      "sha256": "84b6b905546ba73d053f95502be0c79e2b6238c7a127636a321e1259e1743c81"
+    },
+    {
+      "name": "manifest.json",
+      "source": "boot-overlay/browser-package/virtio-broker32/manifest.json",
+      "bytes": 3218,
+      "sha256": "d25eb4129e97ee48b0f3a5019c44d60cf385d5bd30fd57f17404e2d238bdc799"
+    },
+    {
+      "name": "payload.gz",
+      "source": "boot-overlay/browser-package/virtio-broker32/payload.gz",
+      "bytes": 215580,
+      "sha256": "e886a4c5daa80015c166641f095457232220cb8111686fe8fb410cdc2a4fe228"
+    },
+    {
+      "name": "initrd-suffix.bin",
+      "source": "boot-overlay/browser-package/virtio-broker32/initrd-suffix.bin",
+      "bytes": 997,
+      "sha256": "75304a7bcd0d5127f83d1d8517e444974636d1f3f7dedbc5b57e56ae011ccf14"
+    },
+    {
+      "name": "initrd-preimage.bin",
+      "source": "boot-overlay/browser-package/virtio-broker32/initrd-preimage.bin",
+      "bytes": 997,
+      "sha256": "5a5eaa5b1e67512a431cd2b6b96ddf735a50531ac24bbb17bd902b355fc2790e"
+    },
+    {
+      "name": "boot-menu-sector.bin",
+      "source": "boot-overlay/browser-package/virtio-broker32/boot-menu-sector.bin",
+      "bytes": 2048,
+      "sha256": "952393f65f2dff98bdeff389edc5b8865198f6922eda5180e252246e28dd5efb"
+    },
+    {
+      "name": "boot-menu-preimage.bin",
+      "source": "boot-overlay/browser-package/virtio-broker32/boot-menu-preimage.bin",
+      "bytes": 2048,
+      "sha256": "902650fba72fb48d910e5948bd5813c10d5f9fee30aa4546c34cfadfedfd891a"
+    },
+    {
+      "name": "houdini/manifest.json",
+      "source": "integration/browser-package/houdini-virtio-broker32-select/manifest.json",
+      "bytes": 4045,
+      "sha256": "ff737cd191fbbdfddea06f955fcef834e840b4f9225f3f2736eeaee9d4d6db2d"
+    },
+    {
+      "name": "houdini/payload.gz",
+      "source": "integration/browser-package/houdini-virtio-broker32-select/payload.gz",
+      "bytes": 215580,
+      "sha256": "e886a4c5daa80015c166641f095457232220cb8111686fe8fb410cdc2a4fe228"
+    },
+    {
+      "name": "houdini/initrd-suffix.bin",
+      "source": "integration/browser-package/houdini-virtio-broker32-select/initrd-suffix.bin",
+      "bytes": 997,
+      "sha256": "6233c743324a293258720915e9ef9ff61de0d560a0d75e6c6165eebf5b40c88c"
+    },
+    {
+      "name": "houdini/initrd-suffix-preimage.bin",
+      "source": "integration/browser-package/houdini-virtio-broker32-select/initrd-suffix-preimage.bin",
+      "bytes": 997,
+      "sha256": "6129a103b2253e262bfe3818b4a2812234757005cfcf7aec011e01b5e9a0cd9c"
+    },
+    {
+      "name": "houdini/boot-menu-sector.bin",
+      "source": "integration/browser-package/houdini-virtio-broker32-select/boot-menu-sector.bin",
+      "bytes": 2048,
+      "sha256": "952393f65f2dff98bdeff389edc5b8865198f6922eda5180e252246e28dd5efb"
+    },
+    {
+      "name": "houdini/boot-menu-sector-preimage.bin",
+      "source": "integration/browser-package/houdini-virtio-broker32-select/boot-menu-sector-preimage.bin",
+      "bytes": 2048,
+      "sha256": "902650fba72fb48d910e5948bd5813c10d5f9fee30aa4546c34cfadfedfd891a"
+    },
+    {
+      "name": "houdini/houdini-helper-sector.bin",
+      "source": "integration/browser-package/houdini-virtio-broker32-select/houdini-helper-sector.bin",
+      "bytes": 4096,
+      "sha256": "f3bb1566a8cd6a0afbcd38377139706ffab13f63a9d83dae77f517e3951702bb"
+    },
+    {
+      "name": "houdini/houdini-helper-sector-preimage.bin",
+      "source": "integration/browser-package/houdini-virtio-broker32-select/houdini-helper-sector-preimage.bin",
+      "bytes": 4096,
+      "sha256": "f3bb1566a8cd6a0afbcd38377139706ffab13f63a9d83dae77f517e3951702bb"
+    },
+    {
+      "name": "touch/appended-iso-payload.js",
+      "source": "boot-overlay/browser-package/virtio-broker32-touch/appended-iso-payload.js",
+      "bytes": 3927,
+      "sha256": "2a5cd8142bee52b772460b88d07d8195f54019c4667582f7bbbe495b211d4537"
+    },
+    {
+      "name": "touch/browser-overlay.js",
+      "source": "boot-overlay/browser-package/virtio-broker32-touch/browser-overlay.js",
+      "bytes": 14198,
+      "sha256": "d7ec8d4a88cc6645416bda4fc51032cdbf9455e60d99d39f562482195cf341e4"
+    },
+    {
+      "name": "touch/manifest.json",
+      "source": "boot-overlay/browser-package/virtio-broker32-touch/manifest.json",
+      "bytes": 3325,
+      "sha256": "a0c2236fb109bdc2ca34dd0eca5676b5f74bb843834ee473968de10e1ec236ee"
+    },
+    {
+      "name": "touch/payload.gz",
+      "source": "boot-overlay/browser-package/virtio-broker32-touch/payload.gz",
+      "bytes": 218458,
+      "sha256": "53e70b1c27ff57d643b3795d49fa0cf0b8cbd78a0b5269afd14ec35c7e085b7f"
+    },
+    {
+      "name": "touch/initrd-suffix.bin",
+      "source": "boot-overlay/browser-package/virtio-broker32-touch/initrd-suffix.bin",
+      "bytes": 997,
+      "sha256": "9f9eebbdb6f7c461fe618e8216841d1d3ba829679437e6cf26d8ae6bb64632a1"
+    },
+    {
+      "name": "touch/initrd-preimage.bin",
+      "source": "boot-overlay/browser-package/virtio-broker32-touch/initrd-preimage.bin",
+      "bytes": 997,
+      "sha256": "5a5eaa5b1e67512a431cd2b6b96ddf735a50531ac24bbb17bd902b355fc2790e"
+    },
+    {
+      "name": "touch/boot-menu-sector.bin",
+      "source": "boot-overlay/browser-package/virtio-broker32-touch/boot-menu-sector.bin",
+      "bytes": 2048,
+      "sha256": "952393f65f2dff98bdeff389edc5b8865198f6922eda5180e252246e28dd5efb"
+    },
+    {
+      "name": "touch/boot-menu-preimage.bin",
+      "source": "boot-overlay/browser-package/virtio-broker32-touch/boot-menu-preimage.bin",
+      "bytes": 2048,
+      "sha256": "902650fba72fb48d910e5948bd5813c10d5f9fee30aa4546c34cfadfedfd891a"
+    },
+    {
+      "name": "houdini-touch/appended-iso-payload.js",
+      "source": "integration/browser-package/houdini-virtio-broker32-touch-select/appended-iso-payload.js",
+      "bytes": 3927,
+      "sha256": "2a5cd8142bee52b772460b88d07d8195f54019c4667582f7bbbe495b211d4537"
+    },
+    {
+      "name": "houdini-touch/browser-overlay.js",
+      "source": "integration/browser-package/houdini-virtio-broker32-touch-select/browser-overlay.js",
+      "bytes": 14198,
+      "sha256": "d7ec8d4a88cc6645416bda4fc51032cdbf9455e60d99d39f562482195cf341e4"
+    },
+    {
+      "name": "houdini-touch/manifest.json",
+      "source": "integration/browser-package/houdini-virtio-broker32-touch-select/manifest.json",
+      "bytes": 4152,
+      "sha256": "cdd2412b4f671d917fe29f9149360d19e3bd600fa0bc048a5c4af5465a8e55cf"
+    },
+    {
+      "name": "houdini-touch/payload.gz",
+      "source": "integration/browser-package/houdini-virtio-broker32-touch-select/payload.gz",
+      "bytes": 218458,
+      "sha256": "53e70b1c27ff57d643b3795d49fa0cf0b8cbd78a0b5269afd14ec35c7e085b7f"
+    },
+    {
+      "name": "houdini-touch/initrd-suffix.bin",
+      "source": "integration/browser-package/houdini-virtio-broker32-touch-select/initrd-suffix.bin",
+      "bytes": 997,
+      "sha256": "9e145447f798acd029272ccf36293142ed8fc83d3ba6174be11e0110d553e9ca"
+    },
+    {
+      "name": "houdini-touch/initrd-suffix-preimage.bin",
+      "source": "integration/browser-package/houdini-virtio-broker32-touch-select/initrd-suffix-preimage.bin",
+      "bytes": 997,
+      "sha256": "6129a103b2253e262bfe3818b4a2812234757005cfcf7aec011e01b5e9a0cd9c"
+    },
+    {
+      "name": "houdini-touch/boot-menu-sector.bin",
+      "source": "integration/browser-package/houdini-virtio-broker32-touch-select/boot-menu-sector.bin",
+      "bytes": 2048,
+      "sha256": "952393f65f2dff98bdeff389edc5b8865198f6922eda5180e252246e28dd5efb"
+    },
+    {
+      "name": "houdini-touch/boot-menu-sector-preimage.bin",
+      "source": "integration/browser-package/houdini-virtio-broker32-touch-select/boot-menu-sector-preimage.bin",
+      "bytes": 2048,
+      "sha256": "902650fba72fb48d910e5948bd5813c10d5f9fee30aa4546c34cfadfedfd891a"
+    },
+    {
+      "name": "houdini-touch/houdini-helper-sector.bin",
+      "source": "integration/browser-package/houdini-virtio-broker32-touch-select/houdini-helper-sector.bin",
+      "bytes": 4096,
+      "sha256": "f3bb1566a8cd6a0afbcd38377139706ffab13f63a9d83dae77f517e3951702bb"
+    },
+    {
+      "name": "houdini-touch/houdini-helper-sector-preimage.bin",
+      "source": "integration/browser-package/houdini-virtio-broker32-touch-select/houdini-helper-sector-preimage.bin",
+      "bytes": 4096,
+      "sha256": "f3bb1566a8cd6a0afbcd38377139706ffab13f63a9d83dae77f517e3951702bb"
+    },
+    {
+      "name": "libv86.js",
+      "source": "production-virtio-core/libv86.js",
+      "bytes": 366432,
+      "sha256": "64de504d92e3b09c7c9b3a6f6c7c6139f428cc2f7c33f65a0459949aa6e2af5b"
+    },
+    {
+      "name": "libv86-buffered-audio.js",
+      "source": "production-virtio-core/libv86.js",
+      "bytes": 371434,
+      "sha256": "0e067fb7b993be58cd5f5c9d8acaedc630d7ff772e4af7c2f859be346fb712aa"
+    }
+  ]
+}

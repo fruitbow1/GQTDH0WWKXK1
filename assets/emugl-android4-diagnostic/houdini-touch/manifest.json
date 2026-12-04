@@ -1,0 +1,115 @@
+{
+  "schema": "v86-android4-emugl-overlay-v1",
+  "mode": "select",
+  "variant": "houdini-virtio-forksafe-select",
+  "experimental": true,
+  "forceEmugl": false,
+  "runtimeTouch": true,
+  "transport": "virtio",
+  "brokerSha256": "3c29617e7ff69f5287417f286df542e1ca1e300f116edf59f3c8e4e9ae21ad9b",
+  "forkSafeHostConnection": true,
+  "brokerCommonSha256": "043af56eb33131d6023a2c1f8af3e62b903574f882a27fa7a22a12535059fef4",
+  "sourcePreparation": {
+    "persistData": true,
+    "serialConsole": true,
+    "portrait": true,
+    "geometry": {
+      "width": 360,
+      "height": 640
+    },
+    "touch": false,
+    "keyboard": false,
+    "shareDevice": null,
+    "houdini": true,
+    "softwareOpenGL": false
+  },
+  "originalIsoBytes": 507539456,
+  "originalIsoSha256": "75b9b34c784ec057678f735a12b49541d8bf2886a442ef29c9cbe1e93187b658",
+  "payloadOffset": 507539456,
+  "payloadSectors": 107,
+  "payload": {
+    "file": "payload.gz",
+    "bytes": 218458,
+    "sha256": "53e70b1c27ff57d643b3795d49fa0cf0b8cbd78a0b5269afd14ec35c7e085b7f",
+    "encoding": "gzip",
+    "uncompressedBytes": 718500
+  },
+  "virtualIsoBytes": 507758592,
+  "initrdBytes": 1365268,
+  "initrdHookBytes": 249,
+  "composedHookSha256": "c1bd054d264ab7fa3b5d86cc367d74d66bd181420cc017fead432730570311f6",
+  "preparedTailSha256": "6129a103b2253e262bfe3818b4a2812234757005cfcf7aec011e01b5e9a0cd9c",
+  "helperSectorSha256": "f3bb1566a8cd6a0afbcd38377139706ffab13f63a9d83dae77f517e3951702bb",
+  "grallocSha256": "642d8da328c06068ceac58998937c47f6ba0a2538d5b6208447eb64a67c58fd2",
+  "eglSha256": "c7aa03d1d95042524c28d2439bbb97da9fe80f17b48a2bff4bfa800a37ee9cb6",
+  "classicScripts": [
+    {
+      "file": "appended-iso-payload.js",
+      "bytes": 3927,
+      "sha256": "2a5cd8142bee52b772460b88d07d8195f54019c4667582f7bbbe495b211d4537"
+    },
+    {
+      "file": "browser-overlay.js",
+      "bytes": 14198,
+      "sha256": "d7ec8d4a88cc6645416bda4fc51032cdbf9455e60d99d39f562482195cf341e4"
+    }
+  ],
+  "patches": [
+    {
+      "offset": 59764,
+      "bytes": 8,
+      "sha256": "b85377d18c19c121f756596c0561ccdf243e1f2fd4aa28a6bf5811886603e73a",
+      "beforeSha256": "615167e78a9d1d1897ceaa78d46b6f84ec0a003b0ea45685ab89190c46ccb970",
+      "hex": "14d514000014d514",
+      "beforeHex": "3ed514000014d53e"
+    },
+    {
+      "offset": 63618,
+      "bytes": 8,
+      "sha256": "b85377d18c19c121f756596c0561ccdf243e1f2fd4aa28a6bf5811886603e73a",
+      "beforeSha256": "615167e78a9d1d1897ceaa78d46b6f84ec0a003b0ea45685ab89190c46ccb970",
+      "hex": "14d514000014d514",
+      "beforeHex": "3ed514000014d53e"
+    },
+    {
+      "offset": 1463323,
+      "bytes": 997,
+      "sha256": "9e145447f798acd029272ccf36293142ed8fc83d3ba6174be11e0110d553e9ca",
+      "beforeSha256": "6129a103b2253e262bfe3818b4a2812234757005cfcf7aec011e01b5e9a0cd9c",
+      "file": "initrd-suffix.bin",
+      "beforeFile": "initrd-suffix-preimage.bin"
+    },
+    {
+      "offset": 62166,
+      "bytes": 8,
+      "sha256": "eb200ffd6122666bf2e13a6e081540dd3869f53b70ccc5b338c53c7d4ddbae15",
+      "beforeSha256": "c9399a11e88f84468851571e15b95a428cd23270951fb2b7b2bf61ac9860629d",
+      "hex": "bf040000000004bf",
+      "beforeHex": "b5040000000004b5"
+    },
+    {
+      "offset": 65838,
+      "bytes": 8,
+      "sha256": "eb200ffd6122666bf2e13a6e081540dd3869f53b70ccc5b338c53c7d4ddbae15",
+      "beforeSha256": "c9399a11e88f84468851571e15b95a428cd23270951fb2b7b2bf61ac9860629d",
+      "hex": "bf040000000004bf",
+      "beforeHex": "b5040000000004b5"
+    },
+    {
+      "offset": 246784000,
+      "bytes": 2048,
+      "sha256": "952393f65f2dff98bdeff389edc5b8865198f6922eda5180e252246e28dd5efb",
+      "beforeSha256": "902650fba72fb48d910e5948bd5813c10d5f9fee30aa4546c34cfadfedfd891a",
+      "file": "boot-menu-sector.bin",
+      "beforeFile": "boot-menu-sector-preimage.bin"
+    },
+    {
+      "offset": 246988800,
+      "bytes": 4096,
+      "sha256": "f3bb1566a8cd6a0afbcd38377139706ffab13f63a9d83dae77f517e3951702bb",
+      "beforeSha256": "f3bb1566a8cd6a0afbcd38377139706ffab13f63a9d83dae77f517e3951702bb",
+      "file": "houdini-helper-sector.bin",
+      "beforeFile": "houdini-helper-sector-preimage.bin"
+    }
+  ]
+}
