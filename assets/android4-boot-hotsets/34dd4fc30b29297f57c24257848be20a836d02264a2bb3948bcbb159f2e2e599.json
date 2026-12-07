@@ -1,0 +1,43 @@
+{
+  "schema": "v86-iso-boot-hotset-v1",
+  "sourceSha256": "34dd4fc30b29297f57c24257848be20a836d02264a2bb3948bcbb159f2e2e599",
+  "sourceBytes": 507539456,
+  "windowSize": 524288,
+  "payloadBytes": 12582912,
+  "payloadSha256": "682baf1d353fb267f4387c31c085faff47e6ea42cacbfed89124990aea2af876",
+  "windows": [
+    555,
+    558,
+    559,
+    561,
+    741,
+    742,
+    762,
+    775,
+    785,
+    795,
+    796,
+    798,
+    799,
+    800,
+    806,
+    810,
+    819,
+    821,
+    822,
+    823,
+    824,
+    907,
+    947,
+    948
+  ],
+  "profile": {
+    "tracedWindows": 336,
+    "selectedWindows": 24,
+    "selectedRequests": 388,
+    "totalRequests": 2794,
+    "selectedFetches": 86,
+    "totalFetches": 503,
+    "firstUnselectedWindow": 563
+  }
+}
